@@ -1,0 +1,227 @@
+package org.mupl.app.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.mupl.app.MuplApp
+import org.mupl.app.model.ResolvedList
+import org.mupl.app.model.Track
+import org.mupl.app.playback.PlaybackService
+import org.mupl.app.playback.toMediaItem
+
+data class BrowseState(
+    val input: String = "",
+    val loading: Boolean = false,
+    val error: String? = null,
+    val result: ResolvedList? = null,
+)
+
+data class NowPlaying(
+    val connected: Boolean = false,
+    val mediaId: String? = null,
+    val title: String = "",
+    val subtitle: String = "",
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val shuffle: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as MuplApp
+    val library = app.library.state
+    val saveStatus = app.saver.status
+    val saveStats = app.saver.stats
+
+    // 프로세스 수준 보관: 뒤로가기로 Activity가 닫혀도 마지막 탐색 결과가 남는다
+    private val _browse = sharedBrowse
+    val browse: StateFlow<BrowseState> = _browse.asStateFlow()
+
+    private val _now = MutableStateFlow(NowPlaying())
+    val now: StateFlow<NowPlaying> = _now.asStateFlow()
+
+    private val _toast = MutableStateFlow<String?>(null)
+    val toast: StateFlow<String?> = _toast.asStateFlow()
+
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+
+    init {
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val future = MediaController.Builder(app, token).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            runCatching { future.get() }.onSuccess { c ->
+                controller = c
+                c.addListener(object : Player.Listener {
+                    override fun onEvents(player: Player, events: Player.Events) = refreshNow()
+                })
+                refreshNow()
+            }
+        }, MoreExecutors.directExecutor())
+
+        // 재생 위치 갱신
+        viewModelScope.launch {
+            while (isActive) {
+                delay(500)
+                controller?.let { c ->
+                    if (c.isPlaying) _now.update { it.copy(positionMs = c.currentPosition, durationMs = c.duration.coerceAtLeast(0)) }
+                }
+            }
+        }
+    }
+
+    private fun refreshNow() {
+        val c = controller ?: return
+        val md = c.mediaMetadata
+        _now.value = NowPlaying(
+            connected = true,
+            mediaId = c.currentMediaItem?.mediaId,
+            title = md.title?.toString().orEmpty(),
+            subtitle = md.artist?.toString().orEmpty(),
+            isPlaying = c.isPlaying,
+            positionMs = c.currentPosition,
+            durationMs = c.duration.coerceAtLeast(0),
+            shuffle = c.shuffleModeEnabled,
+            repeatMode = c.repeatMode,
+        )
+    }
+
+    // ---- Browse ----
+
+    fun setInput(s: String) = _browse.update { it.copy(input = s) }
+
+    fun resolve(input: String = _browse.value.input) {
+        if (input.isBlank()) return
+        _browse.update { it.copy(input = input, loading = true, error = null) }
+        viewModelScope.launch {
+            runCatching { app.sources.resolve(input) }
+                .onSuccess { r -> _browse.update { it.copy(loading = false, result = r) } }
+                .onFailure { e -> _browse.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
+        }
+    }
+
+    /** 공유 인텐트로 받은 텍스트에서 URL 추출 후 바로 불러오기 */
+    fun handleShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val url = Regex("""https?://\S+""").find(text)?.value ?: text
+        resolve(url)
+    }
+
+    // ---- Playback ----
+
+    fun play(tracks: List<Track>, startIndex: Int) {
+        val c = controller ?: run { toast("플레이어 연결 중입니다. 잠시 후 다시 시도하세요"); return }
+        // 저장된 버전이 있으면 로컬 파일 우선
+        val lib = library.value.tracks.associateBy { it.id }
+        val pairs = tracks.mapNotNull { t -> (lib[t.id]?.takeIf { it.isSaved } ?: t).toMediaItem(app.libraryDir) }
+        if (pairs.isEmpty()) return
+        c.setMediaItems(pairs, startIndex.coerceIn(0, pairs.lastIndex), 0L)
+        c.prepare()
+        c.play()
+    }
+
+    fun togglePlay() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
+    fun next() = controller?.seekToNextMediaItem()
+    fun prev() = controller?.seekToPreviousMediaItem()
+    fun seekTo(ms: Long) = controller?.seekTo(ms)
+    fun toggleShuffle() = controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    fun cycleRepeat() = controller?.let {
+        it.repeatMode = when (it.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    // ---- Save / library ----
+
+    fun save(tracks: List<Track>) {
+        val todo = tracks.filter { !it.isSaved }
+        app.saver.markQueued(todo)
+        viewModelScope.launch { todo.forEach { app.saver.save(it) } }
+    }
+
+    fun deleteTrack(id: String) = viewModelScope.launch { app.library.removeTrack(id) }
+
+    fun createPlaylist(name: String, initial: List<Track> = emptyList()) = viewModelScope.launch {
+        val id = app.library.createPlaylist(name)
+        if (initial.isNotEmpty()) app.library.addToPlaylist(id, initial)
+        toast("플레이리스트 \"$name\" 생성 (${initial.size}곡)")
+    }
+
+    fun addToPlaylist(playlistId: String, tracks: List<Track>) = viewModelScope.launch {
+        app.library.addToPlaylist(playlistId, tracks)
+        toast("${tracks.size}곡 추가")
+    }
+
+    fun removeFromPlaylist(playlistId: String, trackId: String) =
+        viewModelScope.launch { app.library.removeFromPlaylist(playlistId, trackId) }
+
+    fun moveInPlaylist(playlistId: String, from: Int, to: Int) =
+        viewModelScope.launch { app.library.moveInPlaylist(playlistId, from, to) }
+
+    fun renamePlaylist(id: String, name: String) = viewModelScope.launch { app.library.renamePlaylist(id, name) }
+    fun deletePlaylist(id: String) = viewModelScope.launch { app.library.deletePlaylist(id) }
+
+    /** 기기의 로컬 오디오 파일 추가 (SAF). 권한을 영구 보존한다. */
+    fun addLocalFiles(uris: List<Uri>) = viewModelScope.launch {
+        val cr = app.contentResolver
+        val now = System.currentTimeMillis()
+        val tracks = uris.mapNotNull { uri ->
+            runCatching { cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val name = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            } ?: uri.lastPathSegment ?: return@mapNotNull null
+            Track(id = "local:$uri", title = name.substringBeforeLast('.'), subtitle = "기기 파일",
+                source = "local", localUri = uri.toString(), addedAt = now)
+        }
+        app.library.upsertTracks(tracks)
+        toast("${tracks.size}개 파일 추가")
+    }
+
+    // ---- Backup ----
+
+    fun exportBackup(uri: Uri, includeAudio: Boolean) = viewModelScope.launch {
+        runCatching { app.backup.export(uri, includeAudio) }
+            .onSuccess { toast("내보내기 완료: ${it.tracks}곡, 플레이리스트 ${it.playlists}개, 오디오 ${it.audioFiles}개") }
+            .onFailure { toast("내보내기 실패: ${it.message}") }
+    }
+
+    fun importBackup(uri: Uri) = viewModelScope.launch {
+        runCatching { app.backup.import(uri) }
+            .onSuccess { toast("가져오기 완료: ${it.tracks}곡, 플레이리스트 ${it.playlists}개, 오디오 ${it.audioFiles}개") }
+            .onFailure { toast("가져오기 실패: ${it.message}") }
+    }
+
+    fun toast(msg: String) { _toast.value = msg }
+    fun toastShown() { _toast.value = null }
+
+    override fun onCleared() {
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        super.onCleared()
+    }
+
+    private companion object {
+        val sharedBrowse = MutableStateFlow(BrowseState())
+    }
+}

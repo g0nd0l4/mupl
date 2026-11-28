@@ -1,0 +1,96 @@
+package org.mupl.app.source
+
+import androidx.core.text.HtmlCompat
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import okhttp3.OkHttpClient
+import org.mupl.app.model.ResolvedList
+import org.mupl.app.model.Track
+
+/**
+ * 4chan 스레드 → 동영상(webm/mp4) 트랙 목록.
+ * 원본 4webm의 routes/enqueue.js 로직을 옮긴 것. API 규칙(1 req/s)을 지킨다.
+ * https://github.com/4chan/4chan-API
+ */
+class FourChanSource(private val http: OkHttpClient) : Source {
+
+    override fun canHandle(input: String): Boolean = parse(input) != null
+
+    override suspend fun resolve(input: String): ResolvedList {
+        val (board, threadNo) = parse(input) ?: throw SourceException("4chan 스레드 주소를 해석하지 못했습니다")
+        val body = try {
+            rateLimited { http.getText("https://a.4cdn.org/$board/thread/$threadNo.json") }
+        } catch (e: SourceException) {
+            throw SourceException("스레드를 가져오지 못했습니다. 삭제됐거나 아카이브에서도 지워졌을 수 있습니다. (${e.message})", e)
+        }
+        val posts = json.parseToJsonElement(body).jsonObject["posts"]?.jsonArray
+            ?: throw SourceException("예상하지 못한 응답 형식")
+
+        val op = posts.firstOrNull()?.jsonObject
+        val subject = op?.str("sub")?.let(::unescape)
+            ?: op?.str("com")?.let(::unescape)?.take(60)
+            ?: "스레드 $threadNo"
+        val now = System.currentTimeMillis()
+
+        val tracks = posts.mapNotNull { el ->
+            val p = el.jsonObject
+            val ext = p.str("ext") ?: return@mapNotNull null
+            if (ext !in MEDIA_EXTS) return@mapNotNull null
+            val tim = p["tim"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+            val filename = p.str("filename")?.let(::unescape) ?: tim.toString()
+            Track(
+                id = "4chan:$board:$tim",
+                title = filename,
+                subtitle = "/$board/ · $subject",
+                source = "4chan",
+                remoteUrl = "https://i.4cdn.org/$board/$tim$ext",
+                thumbnailUrl = "https://i.4cdn.org/$board/${tim}s.jpg",
+                addedAt = now,
+            )
+        }
+        val note = if (tracks.isEmpty()) "이 스레드에는 webm/mp4가 없습니다" else
+            "오디오 트랙이 없는 파일은 재생 시 건너뛰고, 저장 시 거부됩니다"
+        return ResolvedList("/$board/ - $subject", tracks, note)
+    }
+
+    private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.content
+
+    companion object {
+        private val MEDIA_EXTS = setOf(".webm", ".mp4")
+        private val json = Json { ignoreUnknownKeys = true }
+
+        // boards.4chan.org/wsg/thread/123, 4channel, 4webm 도메인, 단축형 /wsg/123, wsg/thread/123
+        private val URL_RE = Regex("""(?:4chan|4channel|4webm)\.org/(\w+)/thread/(\d+)""")
+        private val SHORT_RE = Regex("""^/?(\w{1,6})/(?:thread/)?(\d+)/?$""")
+
+        fun parse(input: String): Pair<String, String>? {
+            URL_RE.find(input)?.let { return it.groupValues[1] to it.groupValues[2] }
+            SHORT_RE.find(input.trim())?.let { return it.groupValues[1] to it.groupValues[2] }
+            return null
+        }
+
+        private fun unescape(s: String): String =
+            HtmlCompat.fromHtml(s, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+
+        // 4chan API: 초당 1요청 이하. 앱 전체에서 공유.
+        private val lock = Mutex()
+        private var lastRequestAt = 0L
+
+        private suspend fun <T> rateLimited(block: suspend () -> T): T = lock.withLock {
+            val wait = lastRequestAt + 1000L - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            try {
+                block()
+            } finally {
+                lastRequestAt = System.currentTimeMillis()
+            }
+        }
+    }
+}
