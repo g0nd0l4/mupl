@@ -9,6 +9,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import org.mupl.app.catalog.CatalogThread
+import org.mupl.app.catalog.KeywordRanker
+import org.mupl.app.catalog.MusicKeywords
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -82,6 +92,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -141,6 +157,27 @@ fun MuplScreen(vm: MainViewModel) {
     }
 }
 
+/**
+ * 대화상자가 닫히거나 창 포커스가 돌아올 때 Compose가 첫 입력창으로 포커스를 복원해
+ * 키보드가 저절로 뜨는 문제가 있었다 (에뮬레이터 실측).
+ * 입력창은 손가락이 닿은 뒤에만 포커스를 받을 수 있게 하고(canFocus), 포커스를 잃으면 다시 막는다.
+ * onFocusChanged에서 clearFocus를 부르는 방식은 복원 → 해제가 반복되어 StackOverflow로 죽었다.
+ * 대가: 하드웨어 키보드 Tab 이동으로는 이 입력창에 들어갈 수 없다.
+ */
+@Composable
+private fun Modifier.focusOnlyOnTouch(): Modifier {
+    var allow by remember { mutableStateOf(false) }
+    return this
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                allow = true
+            }
+        }
+        .focusProperties { canFocus = allow }
+        .onFocusChanged { if (!it.hasFocus) allow = false }
+}
+
 // ---------------- Mini player ----------------
 
 @Composable
@@ -193,22 +230,25 @@ private fun BrowseTab(vm: MainViewModel) {
     var addTarget by remember { mutableStateOf<List<Track>?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    // 불러오기 시작(검색 버튼, 칩, 공유 인텐트)하면 입력창 포커스와 키보드를 내린다
+    // 불러오기 시작(검색 버튼, 칩, 공유 인텐트, 카탈로그 탭)하면 입력창 포커스와 키보드를 내린다
     LaunchedEffect(state.loading) {
         if (state.loading) { focusManager.clearFocus(); keyboard?.hide() }
     }
+    val result = state.result
+    BackHandler(enabled = result != null) { vm.clearResult() }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = state.input, onValueChange = vm::setInput,
-            label = { Text("4chan 스레드 URL · 플레이리스트/오디오 URL · vip:VIP") },
+            label = { Text("스레드/플레이리스트 URL 또는 vip:VIP") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { vm.resolve() }),
             trailingIcon = { IconButton(onClick = { vm.resolve() }) { Icon(Icons.Filled.Search, "불러오기") } },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .focusOnlyOnTouch()
                 // 하드웨어 키보드 Enter는 IME action(onGo)을 거치지 않으므로 직접 처리
                 .onPreviewKeyEvent { e ->
                     if (e.key == Key.Enter || e.key == Key.NumPadEnter) {
@@ -221,26 +261,22 @@ private fun BrowseTab(vm: MainViewModel) {
                     } else false
                 },
         )
-        LazyRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(VipSource.ROSTERS.keys.toList()) { name ->
-                AssistChip(onClick = { vm.resolve("vip:$name") }, label = { Text("VIP $name") })
-            }
-        }
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
-        val result = state.result
+
         if (result == null) {
-            Text(
-                "4chan 스레드 주소를 붙여넣거나 브라우저에서 \"공유 → mupl\"로 보내세요.\n" +
-                    "예: https://boards.4chan.org/wsg/thread/123456 또는 /wsg/123456",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(16.dp),
-            )
-            return
+            CatalogPanel(vm)
+            return@Column
         }
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            TextButton(onClick = vm::clearResult, contentPadding = PaddingValues(0.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("스레드 목록으로")
+            }
             Text(result.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${result.tracks.size}곡" + (result.note?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -249,7 +285,7 @@ private fun BrowseTab(vm: MainViewModel) {
                 OutlinedButton(onClick = { addTarget = result.tracks }, enabled = result.tracks.isNotEmpty()) { Text("목록에 추가") }
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(Modifier.padding(top = 4.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(result.tracks, key = { _, t -> t.id }) { i, t ->
                 TrackRow(
@@ -271,6 +307,185 @@ private fun BrowseTab(vm: MainViewModel) {
             onNew = { name -> vm.createPlaylist(name, tracks); addTarget = null },
             onDismiss = { addTarget = null })
     }
+}
+
+/**
+ * 보드 카탈로그 + 음악 키워드 추천.
+ * 키워드 칩은 "지금 카탈로그에서 걸리는 스레드 수" 순으로 정렬되고, 0개인 기본 키워드는 숨긴다.
+ */
+@Composable
+private fun CatalogPanel(vm: MainViewModel) {
+    val cat by vm.catalog.collectAsStateWithLifecycle()
+    val custom by vm.customKeywords.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.ensureCatalog() }
+
+    val keywords = remember(custom) { custom.map(MusicKeywords::custom) + MusicKeywords.defaults }
+    val hits = remember(cat.threads, keywords) { KeywordRanker.rank(keywords, cat.threads) }
+    val recommended = remember(cat.threads, keywords) { KeywordRanker.recommended(keywords, cat.threads) }
+    val base = when (cat.selected) {
+        null -> recommended
+        CatalogState.ALL -> remember(cat.threads) { KeywordRanker.sortThreads(cat.threads) }
+        else -> hits.firstOrNull { it.keyword.id == cat.selected }?.threads ?: recommended
+    }
+    val shown = remember(base, cat.query) { KeywordRanker.filter(base, cat.query) }
+    var boardEdit by remember(cat.board) { mutableStateOf(cat.board) }
+    var keywordDialog by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val chipRow = rememberLazyListState()
+    // 칩 순서: [음악 추천] + hits + [전체] + [키워드]. 선택이 바뀌면(예: 새 사용자 키워드) 그 칩이 보이게 스크롤
+    LaunchedEffect(cat.selected, hits.size) {
+        val idx = when (cat.selected) {
+            null -> 0
+            CatalogState.ALL -> hits.size + 1
+            else -> hits.indexOfFirst { it.keyword.id == cat.selected }.let { if (it < 0) 0 else it + 1 }
+        }
+        chipRow.animateScrollToItem(idx)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = boardEdit, onValueChange = { boardEdit = it.lowercase().filter(Char::isLetterOrDigit).take(6) },
+                singleLine = true, prefix = { Text("/") }, suffix = { Text("/") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { vm.setBoard(boardEdit) }),
+                modifier = Modifier.width(120.dp).focusOnlyOnTouch(),
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("카탈로그 ${cat.threads.size}개 스레드", style = MaterialTheme.typography.bodyMedium)
+                Text("음악 추천 ${recommended.size}개", style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onClick = { if (boardEdit != cat.board) vm.setBoard(boardEdit) else vm.loadCatalog(force = true) }) {
+                Icon(Icons.Filled.Refresh, "새로고침")
+            }
+        }
+        LazyRow(
+            Modifier.padding(top = 6.dp),
+            state = chipRow,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item {
+                FilterChip(selected = cat.selected == null, onClick = { vm.selectKeyword(null) },
+                    label = { Text("음악 추천 ${recommended.size}") },
+                    leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(16.dp)) })
+            }
+            items(hits, key = { it.keyword.id }) { h ->
+                FilterChip(
+                    selected = cat.selected == h.keyword.id,
+                    onClick = { vm.selectKeyword(h.keyword.id) },
+                    label = { Text("${h.keyword.label} ${h.threads.size}") },
+                    leadingIcon = if (h.keyword.custom) { { Icon(Icons.Filled.Star, null, Modifier.size(16.dp)) } } else null,
+                )
+            }
+            item {
+                FilterChip(selected = cat.selected == CatalogState.ALL, onClick = { vm.selectKeyword(CatalogState.ALL) },
+                    label = { Text("전체 ${cat.threads.size}") })
+            }
+            item {
+                AssistChip(onClick = { keywordDialog = true }, label = { Text("키워드") },
+                    leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
+            }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(VipSource.ROSTERS.keys.toList()) { name ->
+                AssistChip(onClick = { vm.resolve("vip:$name") }, label = { Text("VIP $name") })
+            }
+        }
+        OutlinedTextField(
+            value = cat.query, onValueChange = vm::setCatalogQuery, singleLine = true,
+            placeholder = { Text("이 목록에서 스레드 검색") },
+            leadingIcon = { Icon(Icons.Filled.FilterList, null) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusOnlyOnTouch(),
+        )
+        if (cat.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        cat.error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
+        }
+        if (!cat.loading && cat.error == null && shown.isEmpty()) {
+            Text(
+                if (cat.threads.isEmpty()) "카탈로그를 불러오지 못했습니다. 새로고침을 눌러 보세요."
+                else "조건에 맞는 스레드가 없습니다. 다른 키워드를 고르거나 \"전체\"를 보세요.",
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(shown, key = { it.no }) { t ->
+                CatalogRow(t, KeywordRanker.labelsFor(keywords, t), onClick = { vm.openThread(t) })
+            }
+        }
+    }
+
+    if (keywordDialog) {
+        KeywordDialog(
+            custom = custom,
+            onAdd = { vm.addKeyword(it) },
+            onRemove = { vm.removeKeyword(it) },
+            onDismiss = { keywordDialog = false; focusManager.clearFocus(force = true) },
+        )
+    }
+}
+
+@Composable
+private fun CatalogRow(t: CatalogThread, labels: List<String>, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
+        supportingContent = {
+            Column {
+                if (t.subject.isNotBlank() && t.teaser.isNotBlank()) {
+                    Text(t.teaser, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                }
+                val tags = if (labels.isEmpty()) "" else "  ·  " + labels.take(3).joinToString(" ") { "#$it" }
+                Text("파일 ${t.images} · 답글 ${t.replies}$tags", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        leadingContent = t.thumbnailUrl?.let { url ->
+            { AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp)) }
+        },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun KeywordDialog(
+    custom: List<String>,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("내 키워드") },
+        text = {
+            Column {
+                Text("스레드 제목과 첫 글에서 찾을 단어입니다 (대소문자 무시).", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it }, singleLine = true,
+                    placeholder = { Text("예: touhou, city pop") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) { onAdd(text); text = "" } }),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                )
+                custom.forEach { k ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Star, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(k, Modifier.weight(1f))
+                        IconButton(onClick = { onRemove(k) }) { Icon(Icons.Filled.Delete, "삭제: $k") }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (text.isNotBlank()) onAdd(text); onDismiss() }) { Text(if (text.isNotBlank()) "추가" else "닫기") }
+        },
+    )
 }
 
 // ---------------- Library ----------------

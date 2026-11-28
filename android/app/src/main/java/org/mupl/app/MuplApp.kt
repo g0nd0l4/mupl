@@ -1,8 +1,12 @@
 package org.mupl.app
 
 import android.app.Application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import org.mupl.app.backup.BackupManager
+import org.mupl.app.catalog.KeywordStore
 import org.mupl.app.library.LibraryStore
 import org.mupl.app.save.TrackSaver
 import org.mupl.app.source.SourceRegistry
@@ -21,8 +25,16 @@ class MuplApp : Application() {
         private set
     lateinit var backup: BackupManager
         private set
+    lateinit var keywords: KeywordStore
+        private set
 
     val libraryDir: File by lazy { File(filesDir, "audio").apply { mkdirs() } }
+
+    /**
+     * 화면(ViewModel)보다 오래 살아야 하는 작업용: 저장 대기열, 스레드/카탈로그 불러오기.
+     * viewModelScope에서 돌리면 뒤로가기로 Activity가 닫힐 때 취소된다.
+     */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
@@ -41,6 +53,7 @@ class MuplApp : Application() {
         sources = SourceRegistry(http)
         saver = TrackSaver(http, library, libraryDir, cacheDir)
         backup = BackupManager(this, library, libraryDir)
+        keywords = KeywordStore(this)
     }
 
     companion object {

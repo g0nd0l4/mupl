@@ -12,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.mupl.app.MuplApp
+import org.mupl.app.catalog.CatalogThread
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 import org.mupl.app.playback.PlaybackService
@@ -31,6 +33,19 @@ data class BrowseState(
     val error: String? = null,
     val result: ResolvedList? = null,
 )
+
+data class CatalogState(
+    val board: String = "wsg",
+    val loading: Boolean = false,
+    val error: String? = null,
+    val threads: List<CatalogThread> = emptyList(),
+    val fetchedAt: Long = 0L,
+    /** null = 음악 추천, ALL = 전체, 그 외 = Keyword.id */
+    val selected: String? = null,
+    val query: String = "",
+) {
+    companion object { const val ALL = "*" }
+}
 
 data class NowPlaying(
     val connected: Boolean = false,
@@ -55,10 +70,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _browse = sharedBrowse
     val browse: StateFlow<BrowseState> = _browse.asStateFlow()
 
+    private val _catalog = sharedCatalog.also { s ->
+        if (s.value.threads.isEmpty()) s.update { it.copy(board = app.keywords.board) }
+    }
+    val catalog: StateFlow<CatalogState> = _catalog.asStateFlow()
+    val customKeywords = app.keywords.custom
+
     private val _now = MutableStateFlow(NowPlaying())
     val now: StateFlow<NowPlaying> = _now.asStateFlow()
 
-    private val _toast = MutableStateFlow<String?>(null)
+    private val _toast = sharedToast
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -112,12 +133,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resolve(input: String = _browse.value.input) {
         if (input.isBlank()) return
         _browse.update { it.copy(input = input, loading = true, error = null) }
-        viewModelScope.launch {
-            runCatching { app.sources.resolve(input) }
+        app.appScope.launch {
+            catching { app.sources.resolve(input) }
                 .onSuccess { r -> _browse.update { it.copy(loading = false, result = r) } }
                 .onFailure { e -> _browse.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
         }
     }
+
+    fun clearResult() = _browse.update { it.copy(result = null, error = null) }
+
+    // ---- Catalog ----
+
+    /** 카탈로그가 비어 있거나 오래됐으면 불러온다 (탐색 탭 진입 시) */
+    fun ensureCatalog() {
+        val s = _catalog.value
+        if (!s.loading && (s.threads.isEmpty() || System.currentTimeMillis() - s.fetchedAt > 5 * 60_000)) loadCatalog()
+    }
+
+    fun loadCatalog(force: Boolean = false) {
+        if (_catalog.value.loading) return
+        val board = _catalog.value.board
+        _catalog.update { it.copy(loading = true, error = null) }
+        app.appScope.launch {
+            catching { app.sources.fourChan.catalog(board, force) }
+                .onSuccess { list ->
+                    _catalog.update { it.copy(loading = false, threads = list, fetchedAt = System.currentTimeMillis()) }
+                }
+                .onFailure { e -> _catalog.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
+        }
+    }
+
+    fun setBoard(board: String) {
+        val b = board.trim().trim('/').lowercase()
+        if (b.isEmpty() || b == _catalog.value.board) return
+        app.keywords.board = b
+        _catalog.update { CatalogState(board = b) }
+        loadCatalog()
+    }
+
+    fun selectKeyword(id: String?) = _catalog.update { it.copy(selected = id) }
+    fun setCatalogQuery(q: String) = _catalog.update { it.copy(query = q) }
+    fun addKeyword(text: String) {
+        app.keywords.add(text)
+        _catalog.update { it.copy(selected = "custom:${text.trim().lowercase()}") }
+    }
+    fun removeKeyword(text: String) {
+        app.keywords.remove(text)
+        _catalog.update { if (it.selected == "custom:${text.trim().lowercase()}") it.copy(selected = null) else it }
+    }
+
+    fun openThread(t: CatalogThread) = resolve("/${t.board}/${t.no}")
 
     /** 공유 인텐트로 받은 텍스트에서 URL 추출 후 바로 불러오기 */
     fun handleShare(intent: Intent?) {
@@ -158,7 +223,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun save(tracks: List<Track>) {
         val todo = tracks.filter { !it.isSaved }
         app.saver.markQueued(todo)
-        viewModelScope.launch { todo.forEach { app.saver.save(it) } }
+        // 화면이 닫혀도 저장 대기열은 계속 진행
+        app.appScope.launch { todo.forEach { app.saver.save(it) } }
     }
 
     fun deleteTrack(id: String) = viewModelScope.launch { app.library.removeTrack(id) }
@@ -201,14 +267,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Backup ----
 
-    fun exportBackup(uri: Uri, includeAudio: Boolean) = viewModelScope.launch {
-        runCatching { app.backup.export(uri, includeAudio) }
+    fun exportBackup(uri: Uri, includeAudio: Boolean) = app.appScope.launch {
+        catching { app.backup.export(uri, includeAudio) }
             .onSuccess { toast("내보내기 완료: ${it.tracks}곡, 플레이리스트 ${it.playlists}개, 오디오 ${it.audioFiles}개") }
             .onFailure { toast("내보내기 실패: ${it.message}") }
     }
 
-    fun importBackup(uri: Uri) = viewModelScope.launch {
-        runCatching { app.backup.import(uri) }
+    fun importBackup(uri: Uri) = app.appScope.launch {
+        catching { app.backup.import(uri) }
             .onSuccess { toast("가져오기 완료: ${it.tracks}곡, 플레이리스트 ${it.playlists}개, 오디오 ${it.audioFiles}개") }
             .onFailure { toast("가져오기 실패: ${it.message}") }
     }
@@ -223,5 +289,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         val sharedBrowse = MutableStateFlow(BrowseState())
+        val sharedCatalog = MutableStateFlow(CatalogState())
+        val sharedToast = MutableStateFlow<String?>(null)
+
+        /** runCatching과 달리 코루틴 취소는 오류로 삼키지 않고 다시 던진다 */
+        inline fun <T> catching(block: () -> T): Result<T> = try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
     }
 }

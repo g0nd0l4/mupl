@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
+import org.mupl.app.catalog.CatalogThread
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 
@@ -60,10 +61,48 @@ class FourChanSource(private val http: OkHttpClient) : Source {
         return ResolvedList("/$board/ - $subject", tracks, note)
     }
 
+    /**
+     * 보드 카탈로그(현재 살아있는 스레드 전체, /wsg/ 기준 약 150개).
+     * API 규칙상 같은 엔드포인트를 10초 안에 다시 부르지 않도록 30초 캐시한다.
+     */
+    suspend fun catalog(board: String, force: Boolean = false): List<CatalogThread> {
+        val b = board.trim().trim('/').lowercase()
+        if (!BOARD_RE.matches(b)) throw SourceException("보드 이름이 올바르지 않습니다: $board")
+        val cached = catalogCache[b]
+        val now = System.currentTimeMillis()
+        if (cached != null && (now - cached.first < CATALOG_TTL_MS || (force && now - cached.first < 10_000))) {
+            return cached.second
+        }
+        val body = rateLimited { http.getText("https://a.4cdn.org/$b/catalog.json") }
+        val threads = json.parseToJsonElement(body).jsonArray.flatMap { page ->
+            page.jsonObject["threads"]?.jsonArray.orEmpty().mapNotNull { el ->
+                val t = el.jsonObject
+                val no = t["no"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+                if (t["sticky"]?.jsonPrimitive?.content == "1") return@mapNotNull null
+                val tim = t["tim"]?.jsonPrimitive?.longOrNull
+                CatalogThread(
+                    board = b,
+                    no = no,
+                    subject = t.str("sub")?.let(::unescape).orEmpty(),
+                    teaser = t.str("com")?.let(::unescape)?.replace(Regex("\\s+"), " ")?.take(200).orEmpty(),
+                    images = t["images"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
+                    replies = t["replies"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
+                    thumbnailUrl = tim?.let { "https://i.4cdn.org/$b/${it}s.jpg" },
+                    lastModified = t["last_modified"]?.jsonPrimitive?.longOrNull ?: 0L,
+                )
+            }
+        }
+        catalogCache[b] = now to threads
+        return threads
+    }
+
     private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.content
 
     companion object {
         private val MEDIA_EXTS = setOf(".webm", ".mp4")
+        private val BOARD_RE = Regex("""[a-z0-9]{1,6}""")
+        private const val CATALOG_TTL_MS = 30_000L
+        private val catalogCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<CatalogThread>>>()
         private val json = Json { ignoreUnknownKeys = true }
 
         // boards.4chan.org/wsg/thread/123, 4channel, 4webm 도메인, 단축형 /wsg/123, wsg/thread/123

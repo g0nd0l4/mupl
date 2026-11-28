@@ -59,4 +59,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+
+    testImplementation(libs.junit)
 }
