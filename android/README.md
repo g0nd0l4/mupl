@@ -1,4 +1,4 @@
-# mupl (Android)
+# /mupl/ (Android)
 
 An Android music playlist app built on code from [scootykins/4webm](https://github.com/scootykins/4webm). The original Node app is kept in `../legacy/` for reference.
 
@@ -12,7 +12,7 @@ The Browse tab loads a board catalog (default `/wsg/`, cached for 30 s) and reco
 - Keyword definitions and ranking live in `catalog/Keywords.kt` (no Android dependency). `KeywordRankerTest` covers real title shapes and known false positives (Fishtank Live, Home - House).
 
 ## Sources
-- 4chan threads: a URL (`boards.4chan.org/wsg/thread/123`), the shorthand `/wsg/123`, or Share → mupl from a browser. The app collects webm and mp4 files and calls the API at most once per second. As the [4chan API terms](https://github.com/4chan/4chan-API) require, the catalog and 4chan thread views show a "출처: 4chan.org" (source: 4chan.org) link.
+- 4chan threads: a URL (`boards.4chan.org/wsg/thread/123`), the shorthand `/wsg/123`, or Share → /mupl/ from a browser. The app collects webm and mp4 files and calls the API at most once per second. As the [4chan API terms](https://github.com/4chan/4chan-API) require, the catalog and 4chan thread views show a "출처: 4chan.org" (source: 4chan.org) link.
 - VIP (vipvgm.net JSON rosters): `vip:VIP`, `vip:Mellow`, `vip:Source`, `vip:Exiled`
 - Generic URLs: M3U/M3U8, XSPF, or a single audio/video file
 - Device files: `+` on the Library tab (SAF, persistent permission)

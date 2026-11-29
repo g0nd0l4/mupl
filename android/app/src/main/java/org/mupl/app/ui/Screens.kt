@@ -134,7 +134,7 @@ fun MuplScreen(vm: MainViewModel) {
     LaunchedEffect(browse.loading) { if (browse.loading) tab = Tab.Browse }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("mupl · ${tab.label}") }) },
+        topBar = { TopAppBar(title = { Text("/mupl/ - ${tab.label}") }) },
         bottomBar = {
             Column {
                 MiniPlayer(vm)
