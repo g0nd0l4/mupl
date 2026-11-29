@@ -13,7 +13,7 @@ The Browse tab loads a board catalog (default `/wsg/`, cached for 30 s) and reco
 
 ## Sources
 - 4chan threads: a URL (`boards.4chan.org/wsg/thread/123`), the shorthand `/wsg/123`, or Share → /mupl/ from a browser. The app collects webm and mp4 files and calls the API at most once per second. As the [4chan API terms](https://github.com/4chan/4chan-API) require, the catalog and 4chan thread views show a "출처: 4chan.org" (source: 4chan.org) link.
-- VIP (vipvgm.net JSON rosters): `vip:VIP`, `vip:Mellow`, `vip:Source`, `vip:Exiled`
+- VIP ([Vidya Intarweb Playlist](https://www.vipvgm.net/), video game music curated by Cats777): `vip:VIP`, `vip:Mellow`, `vip:Source`, `vip:Exiled`, or the VIP chips on the Browse tab. The app reads vipvgm.net's public roster JSON and streams tracks from its servers; the tracks are copyrighted by their respective owners. See [Third-party sources](../README.md#third-party-sources).
 - Generic URLs: M3U/M3U8, XSPF, or a single audio/video file
 - Device files: `+` on the Library tab (SAF, persistent permission)
 
