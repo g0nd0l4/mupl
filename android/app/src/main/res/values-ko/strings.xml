@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 한국어. 키 목록과 주석은 values/strings.xml(영어)을 기준으로 한다. -->
+<resources>
+    <!-- Tabs -->
+    <string name="tab_browse">탐색</string>
+    <string name="tab_library">라이브러리</string>
+    <string name="tab_playlists">플레이리스트</string>
+
+    <!-- Common actions -->
+    <string name="action_play">재생</string>
+    <string name="action_play_all">전체 재생</string>
+    <string name="action_play_all_count">전체 재생 (%1$d)</string>
+    <string name="action_save">저장</string>
+    <string name="action_save_all">전체 저장</string>
+    <string name="action_save_unsaved">미저장곡 저장</string>
+    <string name="action_add_to_list">목록에 추가</string>
+    <string name="action_add_to_playlist">플레이리스트에 추가</string>
+    <string name="action_delete">삭제</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_close">닫기</string>
+    <string name="action_ok">확인</string>
+    <string name="action_add">추가</string>
+    <string name="action_create">새로 만들기</string>
+    <string name="action_export">내보내기</string>
+    <string name="action_rename">이름 변경</string>
+    <string name="action_move_up">위로</string>
+    <string name="action_move_down">아래로</string>
+    <string name="action_remove_from_playlist">목록에서 빼기</string>
+    <string name="action_delete_playlist">플레이리스트 삭제</string>
+
+    <!-- Icon descriptions -->
+    <string name="cd_shuffle">셔플</string>
+    <string name="cd_previous">이전</string>
+    <string name="cd_play_pause">재생/일시정지</string>
+    <string name="cd_next">다음</string>
+    <string name="cd_repeat">반복</string>
+    <string name="cd_menu">메뉴</string>
+    <string name="cd_load">불러오기</string>
+    <string name="cd_refresh">새로고침</string>
+    <string name="cd_add_device_files">기기 파일 추가</string>
+    <string name="cd_failed">실패</string>
+    <string name="cd_saved">저장됨</string>
+    <string name="cd_delete_keyword">삭제: %1$s</string>
+
+    <!-- Counts: 한국어는 단복수 구분이 없어 other만 쓴다 -->
+    <plurals name="track_count">
+        <item quantity="other">%d곡</item>
+    </plurals>
+    <plurals name="file_count">
+        <item quantity="other">파일 %d개</item>
+    </plurals>
+
+    <!-- Browse -->
+    <string name="browse_input_label">스레드/플레이리스트 URL 또는 vip:VIP</string>
+    <string name="browse_back_to_threads">스레드 목록으로</string>
+    <string name="credit_4chan">출처: 4chan.org</string>
+    <string name="credit_vip">출처: VIP (vipvgm.net) · Cats777</string>
+    <plurals name="catalog_thread_count">
+        <item quantity="other">카탈로그 %d개 스레드</item>
+    </plurals>
+    <string name="catalog_music_picks_count">음악 추천 %1$d개</string>
+    <string name="chip_music_picks">음악 추천 %1$d</string>
+    <string name="chip_all">전체 %1$d</string>
+    <string name="chip_keyword">키워드</string>
+    <string name="catalog_search_placeholder">이 목록에서 스레드 검색</string>
+    <string name="catalog_load_failed">카탈로그를 불러오지 못했습니다. 새로고침을 눌러 보세요.</string>
+    <string name="catalog_no_match">조건에 맞는 스레드가 없습니다. 다른 키워드를 고르거나 \"전체\"를 보세요.</string>
+    <string name="catalog_row_stats">파일 %1$d · 답글 %2$d</string>
+    <string name="keyword_dialog_title">내 키워드</string>
+    <string name="keyword_dialog_hint">스레드 제목과 첫 글에서 찾을 단어입니다 (대소문자 무시).</string>
+    <string name="keyword_dialog_placeholder">예: touhou, city pop</string>
+
+    <!-- Library -->
+    <string name="filter_saved">저장됨</string>
+    <string name="filter_all">전체</string>
+    <string name="menu_export_backup">백업 내보내기</string>
+    <string name="menu_import_backup">백업 가져오기</string>
+    <string name="library_session_stats">이번 세션 저장: 오디오 추출 %1$d · 원본 보관 %2$d · 오디오 없음 %3$d · 실패 %4$d</string>
+    <string name="library_empty_saved">저장된 곡이 없습니다. 탐색 탭에서 곡을 저장하거나 + 로 기기 파일을 추가하세요.</string>
+    <string name="library_empty">라이브러리가 비어 있습니다.</string>
+    <string name="export_dialog_body">라이브러리와 플레이리스트(JSON + M3U8)를 zip으로 저장합니다.</string>
+    <string name="export_include_audio">저장된 오디오 파일 포함</string>
+    <string name="delete_track_body">\"%1$s\"을(를) 라이브러리와 모든 플레이리스트에서 지웁니다.</string>
+    <string name="delete_track_body_with_file">\"%1$s\"을(를) 라이브러리와 모든 플레이리스트에서 지웁니다. 저장된 오디오 파일도 삭제되며 되돌릴 수 없습니다.</string>
+    <string name="local_file_subtitle">기기 파일</string>
+
+    <!-- Playlists -->
+    <string name="playlist_new">새 플레이리스트</string>
+    <string name="playlist_new_name_label">새 플레이리스트 이름</string>
+    <string name="playlists_empty">플레이리스트가 없습니다. 탐색 탭의 \"목록에 추가\"로도 만들 수 있습니다.</string>
+    <string name="playlist_summary_unsaved">%1$s · 미저장 %2$d (스레드가 지워지면 재생 불가)</string>
+    <string name="delete_playlist_body">\"%1$s\" 목록만 지웁니다. 곡과 저장된 파일은 라이브러리에 남습니다.</string>
+    <plurals name="add_to_playlist_title">
+        <item quantity="other">%d곡을 플레이리스트에 추가</item>
+    </plurals>
+
+    <!-- Save status -->
+    <string name="status_queued">저장 대기</string>
+    <string name="status_downloading">다운로드 %1$d%%</string>
+    <string name="status_downloading_unknown">다운로드 …</string>
+    <string name="status_processing">오디오 추출 중</string>
+    <string name="status_failed">저장 실패: %1$s</string>
+    <string name="save_already_saved">이미 저장됨</string>
+    <string name="save_no_url">URL 없음</string>
+    <string name="save_done_remuxed">오디오만 저장 (%1$s, %2$d KB)</string>
+    <string name="save_done_original">원본 저장 (%1$s, %2$d KB)</string>
+    <string name="save_no_audio">오디오 트랙 없음</string>
+    <string name="save_http_failed">다운로드 실패 HTTP %1$d</string>
+    <string name="save_too_large">파일이 너무 큼 (한도 %1$d MB)</string>
+    <string name="reason_extractor_failed">extractor 실패: %1$s</string>
+    <string name="reason_audio_only">이미 오디오 전용</string>
+    <string name="reason_multichannel">multichannel Opus(%1$dch)</string>
+    <string name="reason_unsupported_codec">remux 미지원 코덱: %1$s</string>
+    <string name="reason_remux_failed">remux 실패(%1$s): %2$s</string>
+
+    <!-- Toasts -->
+    <string name="toast_player_connecting">플레이어 연결 중입니다. 잠시 후 다시 시도하세요</string>
+    <string name="toast_playlist_created">플레이리스트 \"%1$s\" 생성 (%2$s)</string>
+    <plurals name="toast_tracks_added">
+        <item quantity="other">%d곡 추가</item>
+    </plurals>
+    <plurals name="toast_files_added">
+        <item quantity="other">%d개 파일 추가</item>
+    </plurals>
+    <string name="toast_export_done">내보내기 완료: %1$d곡, 플레이리스트 %2$d개, 오디오 %3$d개</string>
+    <string name="toast_export_failed">내보내기 실패: %1$s</string>
+    <string name="toast_import_done">가져오기 완료: %1$d곡, 플레이리스트 %2$d개, 오디오 %3$d개</string>
+    <string name="toast_import_failed">가져오기 실패: %1$s</string>
+
+    <!-- Source errors -->
+    <string name="src_unsupported_input">지원하지 않는 입력입니다: 4chan 스레드 URL, vip:&lt;이름&gt;, 또는 http(s) 플레이리스트/오디오 URL</string>
+    <string name="src_not_found">찾을 수 없음 (404): %1$s</string>
+    <string name="src_http_error">HTTP %1$d: %2$s</string>
+    <string name="src_4chan_bad_url">4chan 스레드 주소를 해석하지 못했습니다</string>
+    <string name="src_4chan_fetch_failed">스레드를 가져오지 못했습니다. 삭제됐거나 아카이브에서도 지워졌을 수 있습니다. (%1$s)</string>
+    <string name="src_unexpected_response">예상하지 못한 응답 형식</string>
+    <string name="src_4chan_no_media">이 스레드에는 webm/mp4가 없습니다</string>
+    <string name="src_4chan_note">오디오 트랙이 없는 파일은 재생 시 건너뛰고, 저장 시 거부됩니다</string>
+    <string name="src_bad_board">보드 이름이 올바르지 않습니다: %1$s</string>
+    <string name="src_bad_url">잘못된 URL</string>
+    <string name="src_not_playlist">플레이리스트(M3U/XSPF)나 미디어 파일이 아닙니다</string>
+    <string name="src_playlist_empty">플레이리스트에 트랙이 없습니다</string>
+    <string name="src_vip_unknown">알 수 없는 VIP roster: %1$s (가능: %2$s)</string>
+
+    <!-- Backup errors -->
+    <string name="backup_cannot_open_output">출력 파일을 열 수 없습니다</string>
+    <string name="backup_cannot_open">파일을 열 수 없습니다</string>
+    <string name="backup_no_library">library.json이 없는 백업입니다</string>
+</resources>

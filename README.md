@@ -11,13 +11,14 @@ This repository is an unofficial personal fork. It is not affiliated with the or
 | Path | Description |
 |---|---|
 | [`android/`](android/README.md) | The Android app (build, install, features, structure) |
+| [`android/TRANSLATING.md`](android/TRANSLATING.md) | How to add a UI language (English and Korean are built in) |
 | [`legacy/`](legacy/README.md) | The original 4webm Node web app (kept for reference, unmodified) |
 
 ## Third-party sources
 | Source | What the app uses | Credit |
 |---|---|---|
-| [4chan](https://www.4chan.org) | Thread and catalog JSON from the public API, plus the attached webm/mp4 files | Shown in the app as a "출처: 4chan.org" link, as the [4chan API terms](https://github.com/4chan/4chan-API) require |
-| [VIP (Vidya Intarweb Playlist)](https://www.vipvgm.net/) | The public roster JSON files (`roster.min.json`, `-mellow`, `-source`, `-exiled`) and the audio files they point to, streamed from vipvgm.net | Shown in VIP lists as a "출처: VIP (vipvgm.net) · Cats777" link. VIP is a video game music playlist curated by Cats777 ([aersia.net](https://www.aersia.net)). Support it at [patreon.com/Cats777](https://patreon.com/Cats777) |
+| [4chan](https://www.4chan.org) | Thread and catalog JSON from the public API, plus the attached webm/mp4 files | Shown in the app as a "Source: 4chan.org" link, as the [4chan API terms](https://github.com/4chan/4chan-API) require |
+| [VIP (Vidya Intarweb Playlist)](https://www.vipvgm.net/) | The public roster JSON files (`roster.min.json`, `-mellow`, `-source`, `-exiled`) and the audio files they point to, streamed from vipvgm.net | Shown in VIP lists as a "Source: VIP (vipvgm.net) · Cats777" link. VIP is a video game music playlist curated by Cats777 ([aersia.net](https://www.aersia.net)). Support it at [patreon.com/Cats777](https://patreon.com/Cats777) |
 
 VIP's site states "All Tracks © & ℗ Their Respective Owners". The game music it streams is copyrighted by its rights holders. /mupl/ does not host or redistribute these tracks; it only plays them from VIP's servers like VIP's own web player does. Saving a VIP track to the device makes a local copy, and users are responsible for whether that is permitted where they live.
 

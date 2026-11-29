@@ -22,6 +22,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.mupl.app.MuplApp
 import org.mupl.app.catalog.CatalogThread
+import org.mupl.app.R
+import org.mupl.app.i18n.UiText
+import org.mupl.app.i18n.toUiText
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 import org.mupl.app.playback.PlaybackService
@@ -30,14 +33,14 @@ import org.mupl.app.playback.toMediaItem
 data class BrowseState(
     val input: String = "",
     val loading: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val result: ResolvedList? = null,
 )
 
 data class CatalogState(
     val board: String = "wsg",
     val loading: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val threads: List<CatalogThread> = emptyList(),
     val fetchedAt: Long = 0L,
     /** null = 음악 추천, ALL = 전체, 그 외 = Keyword.id */
@@ -80,7 +83,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val now: StateFlow<NowPlaying> = _now.asStateFlow()
 
     private val _toast = sharedToast
-    val toast: StateFlow<String?> = _toast.asStateFlow()
+    val toast: StateFlow<UiText?> = _toast.asStateFlow()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -136,7 +139,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.appScope.launch {
             catching { app.sources.resolve(input) }
                 .onSuccess { r -> _browse.update { it.copy(loading = false, result = r) } }
-                .onFailure { e -> _browse.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
+                .onFailure { e -> _browse.update { it.copy(loading = false, error = e.toUiText()) } }
         }
     }
 
@@ -159,7 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .onSuccess { list ->
                     _catalog.update { it.copy(loading = false, threads = list, fetchedAt = System.currentTimeMillis()) }
                 }
-                .onFailure { e -> _catalog.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
+                .onFailure { e -> _catalog.update { it.copy(loading = false, error = e.toUiText()) } }
         }
     }
 
@@ -195,7 +198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---- Playback ----
 
     fun play(tracks: List<Track>, startIndex: Int) {
-        val c = controller ?: run { toast("플레이어 연결 중입니다. 잠시 후 다시 시도하세요"); return }
+        val c = controller ?: run { toast(UiText.of(R.string.toast_player_connecting)); return }
         // 저장된 버전이 있으면 로컬 파일 우선
         val lib = library.value.tracks.associateBy { it.id }
         val pairs = tracks.mapNotNull { t -> (lib[t.id]?.takeIf { it.isSaved } ?: t).toMediaItem(app.libraryDir) }
@@ -230,14 +233,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteTrack(id: String) = viewModelScope.launch { app.library.removeTrack(id) }
 
     fun createPlaylist(name: String, initial: List<Track> = emptyList()) = viewModelScope.launch {
-        val id = app.library.createPlaylist(name)
+        val finalName = name.ifBlank { app.getString(R.string.playlist_new) }
+        val id = app.library.createPlaylist(finalName)
         if (initial.isNotEmpty()) app.library.addToPlaylist(id, initial)
-        toast("플레이리스트 \"$name\" 생성 (${initial.size}곡)")
+        toast(UiText.of(R.string.toast_playlist_created, finalName, UiText.plural(R.plurals.track_count, initial.size)))
     }
 
     fun addToPlaylist(playlistId: String, tracks: List<Track>) = viewModelScope.launch {
         app.library.addToPlaylist(playlistId, tracks)
-        toast("${tracks.size}곡 추가")
+        toast(UiText.plural(R.plurals.toast_tracks_added, tracks.size))
     }
 
     fun removeFromPlaylist(playlistId: String, trackId: String) =
@@ -258,28 +262,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val name = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
             } ?: uri.lastPathSegment ?: return@mapNotNull null
-            Track(id = "local:$uri", title = name.substringBeforeLast('.'), subtitle = "기기 파일",
+            Track(id = "local:$uri", title = name.substringBeforeLast('.'), subtitle = "",
                 source = "local", localUri = uri.toString(), addedAt = now)
         }
         app.library.upsertTracks(tracks)
-        toast("${tracks.size}개 파일 추가")
+        toast(UiText.plural(R.plurals.toast_files_added, tracks.size))
     }
 
     // ---- Backup ----
 
     fun exportBackup(uri: Uri, includeAudio: Boolean) = app.appScope.launch {
         catching { app.backup.export(uri, includeAudio) }
-            .onSuccess { toast("내보내기 완료: ${it.tracks}곡, 플레이리스트 ${it.playlists}개, 오디오 ${it.audioFiles}개") }
-            .onFailure { toast("내보내기 실패: ${it.message}") }
+            .onSuccess { toast(UiText.of(R.string.toast_export_done, it.tracks, it.playlists, it.audioFiles)) }
+            .onFailure { toast(UiText.of(R.string.toast_export_failed, it.toUiText())) }
     }
 
     fun importBackup(uri: Uri) = app.appScope.launch {
         catching { app.backup.import(uri) }
-            .onSuccess { toast("가져오기 완료: ${it.tracks}곡, 플레이리스트 ${it.playlists}개, 오디오 ${it.audioFiles}개") }
-            .onFailure { toast("가져오기 실패: ${it.message}") }
+            .onSuccess { toast(UiText.of(R.string.toast_import_done, it.tracks, it.playlists, it.audioFiles)) }
+            .onFailure { toast(UiText.of(R.string.toast_import_failed, it.toUiText())) }
     }
 
-    fun toast(msg: String) { _toast.value = msg }
+    fun toast(msg: UiText) { _toast.value = msg }
     fun toastShown() { _toast.value = null }
 
     override fun onCleared() {
@@ -290,7 +294,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         val sharedBrowse = MutableStateFlow(BrowseState())
         val sharedCatalog = MutableStateFlow(CatalogState())
-        val sharedToast = MutableStateFlow<String?>(null)
+        val sharedToast = MutableStateFlow<UiText?>(null)
 
         /** runCatching과 달리 코루틴 취소는 오류로 삼키지 않고 다시 던진다 */
         inline fun <T> catching(block: () -> T): Result<T> = try {

@@ -11,7 +11,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
+import org.mupl.app.R
 import org.mupl.app.catalog.CatalogThread
+import org.mupl.app.i18n.UiText
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 
@@ -25,19 +27,19 @@ class FourChanSource(private val http: OkHttpClient) : Source {
     override fun canHandle(input: String): Boolean = parse(input) != null
 
     override suspend fun resolve(input: String): ResolvedList {
-        val (board, threadNo) = parse(input) ?: throw SourceException("4chan 스레드 주소를 해석하지 못했습니다")
+        val (board, threadNo) = parse(input) ?: throw SourceException(UiText.of(R.string.src_4chan_bad_url))
         val body = try {
             rateLimited { http.getText("https://a.4cdn.org/$board/thread/$threadNo.json") }
         } catch (e: SourceException) {
-            throw SourceException("스레드를 가져오지 못했습니다. 삭제됐거나 아카이브에서도 지워졌을 수 있습니다. (${e.message})", e)
+            throw SourceException(UiText.of(R.string.src_4chan_fetch_failed, e.text), e)
         }
         val posts = json.parseToJsonElement(body).jsonObject["posts"]?.jsonArray
-            ?: throw SourceException("예상하지 못한 응답 형식")
+            ?: throw SourceException(UiText.of(R.string.src_unexpected_response))
 
         val op = posts.firstOrNull()?.jsonObject
         val subject = op?.str("sub")?.let(::unescape)
             ?: op?.str("com")?.let(::unescape)?.take(60)
-            ?: "스레드 $threadNo"
+            ?: "No.$threadNo"
         val now = System.currentTimeMillis()
 
         val tracks = posts.mapNotNull { el ->
@@ -56,8 +58,7 @@ class FourChanSource(private val http: OkHttpClient) : Source {
                 addedAt = now,
             )
         }
-        val note = if (tracks.isEmpty()) "이 스레드에는 webm/mp4가 없습니다" else
-            "오디오 트랙이 없는 파일은 재생 시 건너뛰고, 저장 시 거부됩니다"
+        val note = UiText.of(if (tracks.isEmpty()) R.string.src_4chan_no_media else R.string.src_4chan_note)
         return ResolvedList("/$board/ - $subject", tracks, note)
     }
 
@@ -67,7 +68,7 @@ class FourChanSource(private val http: OkHttpClient) : Source {
      */
     suspend fun catalog(board: String, force: Boolean = false): List<CatalogThread> {
         val b = board.trim().trim('/').lowercase()
-        if (!BOARD_RE.matches(b)) throw SourceException("보드 이름이 올바르지 않습니다: $board")
+        if (!BOARD_RE.matches(b)) throw SourceException(UiText.of(R.string.src_bad_board, board))
         val cached = catalogCache[b]
         val now = System.currentTimeMillis()
         if (cached != null && (now - cached.first < CATALOG_TTL_MS || (force && now - cached.first < 10_000))) {

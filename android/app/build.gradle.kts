@@ -32,6 +32,18 @@ android {
         compose = true
     }
 
+    androidResources {
+        // values-*/strings.xml 폴더에서 지원 언어 목록(locales_config)을 자동 생성.
+        // 번역 기여자는 폴더 하나만 추가하면 Android 13+ 앱별 언어 설정에 나타난다.
+        generateLocaleConfig = true
+    }
+
+    lint {
+        // 일부만 번역된 언어도 받는다: 빠진 키는 영어(values/)로 대체된다.
+        // 기본 언어에 없는 키(ExtraTranslation)와 형식 오류는 그대로 오류.
+        warning += "MissingTranslation"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

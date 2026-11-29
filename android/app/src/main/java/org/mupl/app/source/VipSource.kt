@@ -4,6 +4,8 @@ import android.net.Uri
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import org.mupl.app.R
+import org.mupl.app.i18n.UiText
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 
@@ -20,7 +22,7 @@ class VipSource(private val http: OkHttpClient) : Source {
     override suspend fun resolve(input: String): ResolvedList {
         val name = input.substringAfter(':').trim()
         val key = ROSTERS.keys.firstOrNull { it.equals(name, ignoreCase = true) }
-            ?: throw SourceException("알 수 없는 VIP roster: $name (가능: ${ROSTERS.keys.joinToString()})")
+            ?: throw SourceException(UiText.of(R.string.src_vip_unknown, name, ROSTERS.keys.joinToString()))
         val roster = json.decodeFromString<Roster>(http.getText(ROSTERS.getValue(key)))
         val now = System.currentTimeMillis()
         val tracks = roster.tracks.map { t ->
@@ -33,7 +35,7 @@ class VipSource(private val http: OkHttpClient) : Source {
                 addedAt = now,
             )
         }
-        return ResolvedList("VIP · $key (${tracks.size}곡)", tracks)
+        return ResolvedList("VIP · $key", tracks)
     }
 
     @Serializable

@@ -69,7 +69,7 @@ class LibraryStore(private val file: File, private val audioDir: File) {
 
     suspend fun createPlaylist(name: String): String {
         val id = UUID.randomUUID().toString()
-        update { s -> s.copy(playlists = s.playlists + Playlist(id, name.ifBlank { "새 플레이리스트" })) }
+        update { s -> s.copy(playlists = s.playlists + Playlist(id, name.ifBlank { "Playlist" })) }
         return id
     }
 

@@ -102,6 +102,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import org.mupl.app.R
+import org.mupl.app.i18n.asString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
@@ -115,10 +120,10 @@ import org.mupl.app.model.Track
 import org.mupl.app.save.SaveStatus
 import org.mupl.app.source.VipSource
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    Browse("탐색", Icons.Filled.Search),
-    Library("라이브러리", Icons.Filled.LibraryMusic),
-    Playlists("플레이리스트", Icons.AutoMirrored.Filled.QueueMusic),
+private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
+    Browse(R.string.tab_browse, Icons.Filled.Search),
+    Library(R.string.tab_library, Icons.Filled.LibraryMusic),
+    Playlists(R.string.tab_playlists, Icons.AutoMirrored.Filled.QueueMusic),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,13 +133,13 @@ fun MuplScreen(vm: MainViewModel) {
     val toast by vm.toast.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     LaunchedEffect(toast) {
-        toast?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show(); vm.toastShown() }
+        toast?.let { Toast.makeText(ctx, it.resolve(ctx.resources), Toast.LENGTH_SHORT).show(); vm.toastShown() }
     }
     val browse by vm.browse.collectAsStateWithLifecycle()
     LaunchedEffect(browse.loading) { if (browse.loading) tab = Tab.Browse }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("/mupl/ - ${tab.label}") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.title_with_tab, stringResource(R.string.app_name), stringResource(tab.label))) }) },
         bottomBar = {
             Column {
                 MiniPlayer(vm)
@@ -142,7 +147,7 @@ fun MuplScreen(vm: MainViewModel) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t, onClick = { tab = t },
-                            icon = { Icon(t.icon, null) }, label = { Text(t.label) },
+                            icon = { Icon(t.icon, null) }, label = { Text(stringResource(t.label)) },
                         )
                     }
                 }
@@ -202,16 +207,16 @@ private fun MiniPlayer(vm: MainViewModel) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::toggleShuffle) {
-                    Icon(Icons.Filled.Shuffle, "셔플", tint = if (now.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Filled.Shuffle, stringResource(R.string.cd_shuffle), tint = if (now.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = vm::prev) { Icon(Icons.Filled.SkipPrevious, "이전") }
+                IconButton(onClick = vm::prev) { Icon(Icons.Filled.SkipPrevious, stringResource(R.string.cd_previous)) }
                 IconButton(onClick = vm::togglePlay) {
-                    Icon(if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "재생/일시정지", Modifier.size(36.dp))
+                    Icon(if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, stringResource(R.string.cd_play_pause), Modifier.size(36.dp))
                 }
-                IconButton(onClick = vm::next) { Icon(Icons.Filled.SkipNext, "다음") }
+                IconButton(onClick = vm::next) { Icon(Icons.Filled.SkipNext, stringResource(R.string.cd_next)) }
                 IconButton(onClick = vm::cycleRepeat) {
                     Icon(
-                        if (now.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "반복",
+                        if (now.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, stringResource(R.string.cd_repeat),
                         tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -242,11 +247,11 @@ private fun BrowseTab(vm: MainViewModel) {
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = state.input, onValueChange = vm::setInput,
-            label = { Text("스레드/플레이리스트 URL 또는 vip:VIP") },
+            label = { Text(stringResource(R.string.browse_input_label)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { vm.resolve() }),
-            trailingIcon = { IconButton(onClick = { vm.resolve() }) { Icon(Icons.Filled.Search, "불러오기") } },
+            trailingIcon = { IconButton(onClick = { vm.resolve() }) { Icon(Icons.Filled.Search, stringResource(R.string.cd_load)) } },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -265,7 +270,7 @@ private fun BrowseTab(vm: MainViewModel) {
         )
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(it.asString(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
 
         if (result == null) {
@@ -277,16 +282,17 @@ private fun BrowseTab(vm: MainViewModel) {
             TextButton(onClick = vm::clearResult, contentPadding = PaddingValues(0.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("스레드 목록으로")
+                Text(stringResource(R.string.browse_back_to_threads))
             }
             Text(result.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${result.tracks.size}곡" + (result.note?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+            val count = pluralStringResource(R.plurals.track_count, result.tracks.size, result.tracks.size)
+            Text(count + (result.note?.let { " · " + it.asString() } ?: ""), style = MaterialTheme.typography.bodySmall)
             if (result.tracks.any { it.source == "4chan" }) FourChanCredit()
             if (result.tracks.any { it.source == "vip" }) VipCredit()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                Button(onClick = { vm.play(result.tracks, 0) }, enabled = result.tracks.isNotEmpty()) { Text("전체 재생") }
-                OutlinedButton(onClick = { vm.save(result.tracks) }, enabled = result.tracks.isNotEmpty()) { Text("전체 저장") }
-                OutlinedButton(onClick = { addTarget = result.tracks }, enabled = result.tracks.isNotEmpty()) { Text("목록에 추가") }
+                Button(onClick = { vm.play(result.tracks, 0) }, enabled = result.tracks.isNotEmpty()) { Text(stringResource(R.string.action_play_all)) }
+                OutlinedButton(onClick = { vm.save(result.tracks) }, enabled = result.tracks.isNotEmpty()) { Text(stringResource(R.string.action_save_all)) }
+                OutlinedButton(onClick = { addTarget = result.tracks }, enabled = result.tracks.isNotEmpty()) { Text(stringResource(R.string.action_add_to_list)) }
             }
         }
         HorizontalDivider(Modifier.padding(top = 4.dp))
@@ -296,9 +302,9 @@ private fun BrowseTab(vm: MainViewModel) {
                     track = t, saved = t.id in savedIds, status = status[t.id], current = now.mediaId == t.id,
                     onClick = { vm.play(result.tracks, i) },
                     menu = { close ->
-                        DropdownMenuItem(text = { Text("저장") }, leadingIcon = { Icon(Icons.Filled.Download, null) },
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_save)) }, leadingIcon = { Icon(Icons.Filled.Download, null) },
                             onClick = { vm.save(listOf(t)); close() })
-                        DropdownMenuItem(text = { Text("플레이리스트에 추가") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_add_to_playlist)) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
                             onClick = { addTarget = listOf(t); close() })
                     },
                 )
@@ -318,11 +324,11 @@ private fun BrowseTab(vm: MainViewModel) {
  * (https://github.com/4chan/4chan-API, API Terms of Service 3).
  */
 @Composable
-private fun FourChanCredit() = SourceCredit("출처: 4chan.org", "https://www.4chan.org/")
+private fun FourChanCredit() = SourceCredit(stringResource(R.string.credit_4chan), "https://www.4chan.org/")
 
 /** VIP는 표시 의무는 없지만, vip-html5-player처럼 관리자(Cats777)와 사이트를 밝힌다. */
 @Composable
-private fun VipCredit() = SourceCredit("출처: VIP (vipvgm.net) · Cats777", "https://www.vipvgm.net/")
+private fun VipCredit() = SourceCredit(stringResource(R.string.credit_vip), "https://www.vipvgm.net/")
 
 @Composable
 private fun SourceCredit(text: String, url: String) {
@@ -380,12 +386,12 @@ private fun CatalogPanel(vm: MainViewModel) {
             )
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("카탈로그 ${cat.threads.size}개 스레드", style = MaterialTheme.typography.bodyMedium)
-                Text("음악 추천 ${recommended.size}개", style = MaterialTheme.typography.bodySmall)
+                Text(pluralStringResource(R.plurals.catalog_thread_count, cat.threads.size, cat.threads.size), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.catalog_music_picks_count, recommended.size), style = MaterialTheme.typography.bodySmall)
                 FourChanCredit()
             }
             IconButton(onClick = { if (boardEdit != cat.board) vm.setBoard(boardEdit) else vm.loadCatalog(force = true) }) {
-                Icon(Icons.Filled.Refresh, "새로고침")
+                Icon(Icons.Filled.Refresh, stringResource(R.string.cd_refresh))
             }
         }
         LazyRow(
@@ -396,7 +402,7 @@ private fun CatalogPanel(vm: MainViewModel) {
         ) {
             item {
                 FilterChip(selected = cat.selected == null, onClick = { vm.selectKeyword(null) },
-                    label = { Text("음악 추천 ${recommended.size}") },
+                    label = { Text(stringResource(R.string.chip_music_picks, recommended.size)) },
                     leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(16.dp)) })
             }
             items(hits, key = { it.keyword.id }) { h ->
@@ -409,10 +415,10 @@ private fun CatalogPanel(vm: MainViewModel) {
             }
             item {
                 FilterChip(selected = cat.selected == CatalogState.ALL, onClick = { vm.selectKeyword(CatalogState.ALL) },
-                    label = { Text("전체 ${cat.threads.size}") })
+                    label = { Text(stringResource(R.string.chip_all, cat.threads.size)) })
             }
             item {
-                AssistChip(onClick = { keywordDialog = true }, label = { Text("키워드") },
+                AssistChip(onClick = { keywordDialog = true }, label = { Text(stringResource(R.string.chip_keyword)) },
                     leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
             }
         }
@@ -426,18 +432,17 @@ private fun CatalogPanel(vm: MainViewModel) {
         }
         OutlinedTextField(
             value = cat.query, onValueChange = vm::setCatalogQuery, singleLine = true,
-            placeholder = { Text("이 목록에서 스레드 검색") },
+            placeholder = { Text(stringResource(R.string.catalog_search_placeholder)) },
             leadingIcon = { Icon(Icons.Filled.FilterList, null) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusOnlyOnTouch(),
         )
         if (cat.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         cat.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
+            Text(it.asString(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
         }
         if (!cat.loading && cat.error == null && shown.isEmpty()) {
             Text(
-                if (cat.threads.isEmpty()) "카탈로그를 불러오지 못했습니다. 새로고침을 눌러 보세요."
-                else "조건에 맞는 스레드가 없습니다. 다른 키워드를 고르거나 \"전체\"를 보세요.",
+                stringResource(if (cat.threads.isEmpty()) R.string.catalog_load_failed else R.string.catalog_no_match),
                 modifier = Modifier.padding(16.dp),
             )
         }
@@ -468,7 +473,7 @@ private fun CatalogRow(t: CatalogThread, labels: List<String>, onClick: () -> Un
                     Text(t.teaser, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
                 val tags = if (labels.isEmpty()) "" else "  ·  " + labels.take(3).joinToString(" ") { "#$it" }
-                Text("파일 ${t.images} · 답글 ${t.replies}$tags", style = MaterialTheme.typography.labelSmall,
+                Text(stringResource(R.string.catalog_row_stats, t.images, t.replies) + tags, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
@@ -489,13 +494,13 @@ private fun KeywordDialog(
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("내 키워드") },
+        title = { Text(stringResource(R.string.keyword_dialog_title)) },
         text = {
             Column {
-                Text("스레드 제목과 첫 글에서 찾을 단어입니다 (대소문자 무시).", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.keyword_dialog_hint), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = text, onValueChange = { text = it }, singleLine = true,
-                    placeholder = { Text("예: touhou, city pop") },
+                    placeholder = { Text(stringResource(R.string.keyword_dialog_placeholder)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) { onAdd(text); text = "" } }),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -505,13 +510,13 @@ private fun KeywordDialog(
                         Icon(Icons.Filled.Star, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(k, Modifier.weight(1f))
-                        IconButton(onClick = { onRemove(k) }) { Icon(Icons.Filled.Delete, "삭제: $k") }
+                        IconButton(onClick = { onRemove(k) }) { Icon(Icons.Filled.Delete, stringResource(R.string.cd_delete_keyword, k)) }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (text.isNotBlank()) onAdd(text); onDismiss() }) { Text(if (text.isNotBlank()) "추가" else "닫기") }
+            TextButton(onClick = { if (text.isNotBlank()) onAdd(text); onDismiss() }) { Text(stringResource(if (text.isNotBlank()) R.string.action_add else R.string.action_close)) }
         },
     )
 }
@@ -545,18 +550,18 @@ private fun LibraryTab(vm: MainViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = savedOnly, onClick = { savedOnly = true }, label = { Text("저장됨") })
+            FilterChip(selected = savedOnly, onClick = { savedOnly = true }, label = { Text(stringResource(R.string.filter_saved)) })
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = !savedOnly, onClick = { savedOnly = false }, label = { Text("전체") })
+            FilterChip(selected = !savedOnly, onClick = { savedOnly = false }, label = { Text(stringResource(R.string.filter_all)) })
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { pickFiles.launch(arrayOf("audio/*", "video/webm", "video/mp4")) }) {
-                Icon(Icons.Filled.Add, "기기 파일 추가")
+                Icon(Icons.Filled.Add, stringResource(R.string.cd_add_device_files))
             }
             Box {
-                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "메뉴") }
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.cd_menu)) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("백업 내보내기") }, onClick = { menuOpen = false; exportDialog = true })
-                    DropdownMenuItem(text = { Text("백업 가져오기") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_export_backup)) }, onClick = { menuOpen = false; exportDialog = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_import_backup)) }, onClick = {
                         menuOpen = false; importLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                     })
                 }
@@ -564,17 +569,17 @@ private fun LibraryTab(vm: MainViewModel) {
         }
         if (stats.remuxed + stats.original + stats.noAudio + stats.failed > 0) {
             Text(
-                "이번 세션 저장: 오디오 추출 ${stats.remuxed} · 원본 보관 ${stats.original} · 오디오 없음 ${stats.noAudio} · 실패 ${stats.failed}",
+                stringResource(R.string.library_session_stats, stats.remuxed, stats.original, stats.noAudio, stats.failed),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
         if (tracks.isNotEmpty()) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.play(tracks, 0) }) { Text("전체 재생 (${tracks.size})") }
+                Button(onClick = { vm.play(tracks, 0) }) { Text(stringResource(R.string.action_play_all_count, tracks.size)) }
             }
         } else {
             Text(
-                if (savedOnly) "저장된 곡이 없습니다. 탐색 탭에서 곡을 저장하거나 + 로 기기 파일을 추가하세요." else "라이브러리가 비어 있습니다.",
+                stringResource(if (savedOnly) R.string.library_empty_saved else R.string.library_empty),
                 modifier = Modifier.padding(16.dp),
             )
         }
@@ -586,9 +591,9 @@ private fun LibraryTab(vm: MainViewModel) {
                     track = t, saved = t.isSaved, status = status[t.id], current = now.mediaId == t.id,
                     onClick = { vm.play(tracks, i) },
                     menu = { close ->
-                        if (!t.isSaved) DropdownMenuItem(text = { Text("저장") }, onClick = { vm.save(listOf(t)); close() })
-                        DropdownMenuItem(text = { Text("플레이리스트에 추가") }, onClick = { addTarget = listOf(t); close() })
-                        DropdownMenuItem(text = { Text("삭제") }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                        if (!t.isSaved) DropdownMenuItem(text = { Text(stringResource(R.string.action_save)) }, onClick = { vm.save(listOf(t)); close() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_add_to_playlist)) }, onClick = { addTarget = listOf(t); close() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
                             onClick = { confirmDelete = t; close() })
                     },
                 )
@@ -599,29 +604,29 @@ private fun LibraryTab(vm: MainViewModel) {
     if (exportDialog) {
         AlertDialog(
             onDismissRequest = { exportDialog = false },
-            title = { Text("백업 내보내기") },
+            title = { Text(stringResource(R.string.menu_export_backup)) },
             text = {
                 Column {
-                    Text("라이브러리와 플레이리스트(JSON + M3U8)를 zip으로 저장합니다.")
+                    Text(stringResource(R.string.export_dialog_body))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = includeAudio, onCheckedChange = { includeAudio = it })
-                        Text("저장된 오디오 파일 포함")
+                        Text(stringResource(R.string.export_include_audio))
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { exportDialog = false; exportLauncher.launch("mupl-backup.zip") }) { Text("내보내기") }
+                TextButton(onClick = { exportDialog = false; exportLauncher.launch("mupl-backup.zip") }) { Text(stringResource(R.string.action_export)) }
             },
-            dismissButton = { TextButton(onClick = { exportDialog = false }) { Text("취소") } },
+            dismissButton = { TextButton(onClick = { exportDialog = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     confirmDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("삭제") },
-            text = { Text("\"${t.title}\"을(를) 라이브러리와 모든 플레이리스트에서 지웁니다." + if (t.localFile != null) " 저장된 오디오 파일도 삭제되며 되돌릴 수 없습니다." else "") },
-            confirmButton = { TextButton(onClick = { vm.deleteTrack(t.id); confirmDelete = null }) { Text("삭제") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("취소") } },
+            title = { Text(stringResource(R.string.action_delete)) },
+            text = { Text(stringResource(if (t.localFile != null) R.string.delete_track_body_with_file else R.string.delete_track_body, t.title)) },
+            confirmButton = { TextButton(onClick = { vm.deleteTrack(t.id); confirmDelete = null }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     addTarget?.let { list ->
@@ -648,16 +653,16 @@ private fun PlaylistsTab(vm: MainViewModel) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(12.dp)) {
-            Button(onClick = { newDialog = true }) { Text("새 플레이리스트") }
+            Button(onClick = { newDialog = true }) { Text(stringResource(R.string.playlist_new)) }
         }
         if (lib.playlists.isEmpty()) {
-            Text("플레이리스트가 없습니다. 탐색 탭의 \"목록에 추가\"로도 만들 수 있습니다.", Modifier.padding(16.dp))
+            Text(stringResource(R.string.playlists_empty), Modifier.padding(16.dp))
         }
         LazyColumn {
             items(lib.playlists, key = { it.id }) { p ->
                 ListItem(
                     headlineContent = { Text(p.name) },
-                    supportingContent = { Text("${p.trackIds.size}곡") },
+                    supportingContent = { Text(pluralStringResource(R.plurals.track_count, p.trackIds.size, p.trackIds.size)) },
                     leadingContent = { Icon(Icons.AutoMirrored.Filled.QueueMusic, null) },
                     modifier = Modifier.clickable { openId = p.id },
                 )
@@ -665,7 +670,7 @@ private fun PlaylistsTab(vm: MainViewModel) {
         }
     }
     if (newDialog) {
-        NameDialog("새 플레이리스트", "", onDone = { vm.createPlaylist(it); newDialog = false }, onDismiss = { newDialog = false })
+        NameDialog(stringResource(R.string.playlist_new), "", onDone = { vm.createPlaylist(it); newDialog = false }, onDismiss = { newDialog = false })
     }
 }
 
@@ -684,20 +689,21 @@ private fun PlaylistDetail(vm: MainViewModel, playlist: Playlist, onBack: () -> 
             Column(Modifier.weight(1f)) {
                 Text(playlist.name, style = MaterialTheme.typography.titleLarge)
                 val unsaved = tracks.count { !it.isSaved }
-                Text("${tracks.size}곡" + if (unsaved > 0) " · 미저장 $unsaved (스레드가 지워지면 재생 불가)" else "",
+                val count = pluralStringResource(R.plurals.track_count, tracks.size, tracks.size)
+                Text(if (unsaved > 0) stringResource(R.string.playlist_summary_unsaved, count, unsaved) else count,
                     style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onBack) { Text("닫기") }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.action_close)) }
         }
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.play(tracks, 0) }, enabled = tracks.isNotEmpty()) { Text("재생") }
-            OutlinedButton(onClick = { vm.save(tracks) }, enabled = tracks.any { !it.isSaved }) { Text("미저장곡 저장") }
+            Button(onClick = { vm.play(tracks, 0) }, enabled = tracks.isNotEmpty()) { Text(stringResource(R.string.action_play)) }
+            OutlinedButton(onClick = { vm.save(tracks) }, enabled = tracks.any { !it.isSaved }) { Text(stringResource(R.string.action_save_unsaved)) }
             Box {
                 var menu by remember { mutableStateOf(false) }
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "메뉴") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.cd_menu)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("이름 변경") }, onClick = { menu = false; rename = true })
-                    DropdownMenuItem(text = { Text("플레이리스트 삭제") }, onClick = { menu = false; confirmDelete = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { menu = false; rename = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete_playlist)) }, onClick = { menu = false; confirmDelete = true })
                 }
             }
         }
@@ -709,27 +715,27 @@ private fun PlaylistDetail(vm: MainViewModel, playlist: Playlist, onBack: () -> 
                     track = t, saved = t.isSaved, status = status[t.id], current = now.mediaId == t.id,
                     onClick = { vm.play(tracks, i) },
                     menu = { close ->
-                        if (i > 0) DropdownMenuItem(text = { Text("위로") }, leadingIcon = { Icon(Icons.Filled.ArrowUpward, null) },
+                        if (i > 0) DropdownMenuItem(text = { Text(stringResource(R.string.action_move_up)) }, leadingIcon = { Icon(Icons.Filled.ArrowUpward, null) },
                             onClick = { vm.moveInPlaylist(playlist.id, i, i - 1); close() })
-                        if (i < tracks.lastIndex) DropdownMenuItem(text = { Text("아래로") }, leadingIcon = { Icon(Icons.Filled.ArrowDownward, null) },
+                        if (i < tracks.lastIndex) DropdownMenuItem(text = { Text(stringResource(R.string.action_move_down)) }, leadingIcon = { Icon(Icons.Filled.ArrowDownward, null) },
                             onClick = { vm.moveInPlaylist(playlist.id, i, i + 1); close() })
-                        if (!t.isSaved) DropdownMenuItem(text = { Text("저장") }, onClick = { vm.save(listOf(t)); close() })
-                        DropdownMenuItem(text = { Text("목록에서 빼기") }, onClick = { vm.removeFromPlaylist(playlist.id, t.id); close() })
+                        if (!t.isSaved) DropdownMenuItem(text = { Text(stringResource(R.string.action_save)) }, onClick = { vm.save(listOf(t)); close() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_remove_from_playlist)) }, onClick = { vm.removeFromPlaylist(playlist.id, t.id); close() })
                     },
                 )
             }
         }
     }
     if (rename) {
-        NameDialog("이름 변경", playlist.name, onDone = { vm.renamePlaylist(playlist.id, it); rename = false }, onDismiss = { rename = false })
+        NameDialog(stringResource(R.string.action_rename), playlist.name, onDone = { vm.renamePlaylist(playlist.id, it); rename = false }, onDismiss = { rename = false })
     }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("플레이리스트 삭제") },
-            text = { Text("\"${playlist.name}\" 목록만 지웁니다. 곡과 저장된 파일은 라이브러리에 남습니다.") },
-            confirmButton = { TextButton(onClick = { vm.deletePlaylist(playlist.id); confirmDelete = false; onBack() }) { Text("삭제") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("취소") } },
+            title = { Text(stringResource(R.string.action_delete_playlist)) },
+            text = { Text(stringResource(R.string.delete_playlist_body, playlist.name)) },
+            confirmButton = { TextButton(onClick = { vm.deletePlaylist(playlist.id); confirmDelete = false; onBack() }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -754,12 +760,14 @@ private fun TrackRow(
         },
         supportingContent = {
             val line = when (status) {
-                SaveStatus.Queued -> "저장 대기"
-                is SaveStatus.Downloading -> "다운로드 " + (status.fraction?.let { "${(it * 100).toInt()}%" } ?: "…")
-                SaveStatus.Processing -> "오디오 추출 중"
-                is SaveStatus.Done -> status.detail
-                is SaveStatus.Failed -> "저장 실패: ${status.message}"
-                null -> track.subtitle
+                SaveStatus.Queued -> stringResource(R.string.status_queued)
+                is SaveStatus.Downloading -> status.fraction?.let { stringResource(R.string.status_downloading, (it * 100).toInt()) }
+                    ?: stringResource(R.string.status_downloading_unknown)
+                SaveStatus.Processing -> stringResource(R.string.status_processing)
+                is SaveStatus.Done -> status.detail.asString()
+                is SaveStatus.Failed -> stringResource(R.string.status_failed, status.message.asString())
+                // 기기 파일은 저장된 subtitle(예전 버전은 "기기 파일"을 저장했다) 대신 항상 현재 언어로 표시
+                null -> if (track.source == "local") stringResource(R.string.local_file_subtitle) else track.subtitle
             }
             Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
@@ -771,11 +779,11 @@ private fun TrackRow(
                 when {
                     status is SaveStatus.Downloading || status == SaveStatus.Processing ->
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    status is SaveStatus.Failed -> Icon(Icons.Filled.ErrorOutline, "실패", tint = MaterialTheme.colorScheme.error)
-                    saved -> Icon(Icons.Filled.CheckCircle, "저장됨", tint = MaterialTheme.colorScheme.primary)
+                    status is SaveStatus.Failed -> Icon(Icons.Filled.ErrorOutline, stringResource(R.string.cd_failed), tint = MaterialTheme.colorScheme.error)
+                    saved -> Icon(Icons.Filled.CheckCircle, stringResource(R.string.cd_saved), tint = MaterialTheme.colorScheme.primary)
                 }
                 Box {
-                    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "메뉴") }
+                    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.cd_menu)) }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
                 }
             }
@@ -795,21 +803,21 @@ private fun AddToPlaylistDialog(
     var newName by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${count}곡을 플레이리스트에 추가") },
+        title = { Text(pluralStringResource(R.plurals.add_to_playlist_title, count, count)) },
         text = {
             Column {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                     items(playlists, key = { it.id }) { p ->
-                        ListItem(headlineContent = { Text(p.name) }, supportingContent = { Text("${p.trackIds.size}곡") },
+                        ListItem(headlineContent = { Text(p.name) }, supportingContent = { Text(pluralStringResource(R.plurals.track_count, p.trackIds.size, p.trackIds.size)) },
                             modifier = Modifier.clickable { onPick(p) })
                     }
                 }
                 OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true,
-                    label = { Text("새 플레이리스트 이름") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    label = { Text(stringResource(R.string.playlist_new_name_label)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         },
-        confirmButton = { TextButton(onClick = { onNew(newName) }, enabled = newName.isNotBlank()) { Text("새로 만들기") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+        confirmButton = { TextButton(onClick = { onNew(newName) }, enabled = newName.isNotBlank()) { Text(stringResource(R.string.action_create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -820,7 +828,7 @@ private fun NameDialog(title: String, initial: String, onDone: (String) -> Unit,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) { Text("확인") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.action_ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

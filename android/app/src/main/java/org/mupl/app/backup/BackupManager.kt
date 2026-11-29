@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.mupl.app.R
+import org.mupl.app.i18n.LocalizedException
+import org.mupl.app.i18n.UiText
 import org.mupl.app.library.LibraryStore
 import org.mupl.app.model.LibraryState
 import org.mupl.app.model.Track
@@ -28,7 +31,7 @@ class BackupManager(
     suspend fun export(dest: Uri, includeAudio: Boolean): Summary = withContext(Dispatchers.IO) {
         val state = library.state.value
         var audioCount = 0
-        val out = context.contentResolver.openOutputStream(dest) ?: error("출력 파일을 열 수 없습니다")
+        val out = context.contentResolver.openOutputStream(dest) ?: throw LocalizedException(UiText.of(R.string.backup_cannot_open_output))
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("library.json"))
             zip.write(LibraryStore.json.encodeToString(LibraryState.serializer(), state).toByteArray())
@@ -62,7 +65,7 @@ class BackupManager(
     suspend fun import(src: Uri): Summary = withContext(Dispatchers.IO) {
         var incoming: LibraryState? = null
         val restoredFiles = mutableSetOf<String>()
-        val input = context.contentResolver.openInputStream(src) ?: error("파일을 열 수 없습니다")
+        val input = context.contentResolver.openInputStream(src) ?: throw LocalizedException(UiText.of(R.string.backup_cannot_open))
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -79,7 +82,7 @@ class BackupManager(
                 zip.closeEntry()
             }
         }
-        val state = incoming ?: error("library.json이 없는 백업입니다")
+        val state = incoming ?: throw LocalizedException(UiText.of(R.string.backup_no_library))
         // 오디오 파일이 백업에 없으면 저장 표시를 지운다 (원격 URL로 스트리밍 시도)
         val fixed = state.copy(tracks = state.tracks.map { t ->
             if (t.localFile != null && t.localFile !in restoredFiles && !File(audioDir, t.localFile).exists())

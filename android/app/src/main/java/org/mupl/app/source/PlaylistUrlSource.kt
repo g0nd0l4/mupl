@@ -3,6 +3,8 @@ package org.mupl.app.source
 import android.util.Xml
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import org.mupl.app.R
+import org.mupl.app.i18n.UiText
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 import org.xmlpull.v1.XmlPullParser
@@ -18,7 +20,7 @@ class PlaylistUrlSource(private val http: OkHttpClient) : Source {
     override fun canHandle(input: String): Boolean = input.toHttpUrlOrNull() != null
 
     override suspend fun resolve(input: String): ResolvedList {
-        val url = input.toHttpUrlOrNull() ?: throw SourceException("잘못된 URL")
+        val url = input.toHttpUrlOrNull() ?: throw SourceException(UiText.of(R.string.src_bad_url))
         val lastSegment = url.pathSegments.lastOrNull().orEmpty()
         val ext = lastSegment.substringAfterLast('.', "").lowercase()
         if (ext in MEDIA_EXTS) {
@@ -30,9 +32,9 @@ class PlaylistUrlSource(private val http: OkHttpClient) : Source {
         val tracks = when {
             head.startsWith("#EXTM3U") || ext == "m3u" || ext == "m3u8" -> parseM3u(text, input)
             head.contains("<playlist") -> parseXspf(text)
-            else -> throw SourceException("플레이리스트(M3U/XSPF)나 미디어 파일이 아닙니다")
+            else -> throw SourceException(UiText.of(R.string.src_not_playlist))
         }
-        if (tracks.isEmpty()) throw SourceException("플레이리스트에 트랙이 없습니다")
+        if (tracks.isEmpty()) throw SourceException(UiText.of(R.string.src_playlist_empty))
         return ResolvedList(lastSegment.ifBlank { url.host }, tracks)
     }
 

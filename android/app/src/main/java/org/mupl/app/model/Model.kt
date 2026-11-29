@@ -2,6 +2,7 @@ package org.mupl.app.model
 
 import android.net.Uri
 import kotlinx.serialization.Serializable
+import org.mupl.app.i18n.UiText
 import java.io.File
 
 /**
@@ -50,5 +51,5 @@ data class LibraryState(
 data class ResolvedList(
     val title: String,
     val tracks: List<Track>,
-    val note: String? = null,
+    val note: UiText? = null,
 )

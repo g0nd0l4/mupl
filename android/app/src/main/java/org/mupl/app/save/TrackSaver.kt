@@ -11,6 +11,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.mupl.app.R
+import org.mupl.app.i18n.LocalizedException
+import org.mupl.app.i18n.UiText
+import org.mupl.app.i18n.toUiText
 import org.mupl.app.library.LibraryStore
 import org.mupl.app.model.Track
 import java.io.File
@@ -20,8 +24,8 @@ sealed interface SaveStatus {
     data object Queued : SaveStatus
     data class Downloading(val fraction: Float?) : SaveStatus
     data object Processing : SaveStatus
-    data class Done(val remuxed: Boolean, val detail: String) : SaveStatus
-    data class Failed(val message: String) : SaveStatus
+    data class Done(val remuxed: Boolean, val detail: UiText) : SaveStatus
+    data class Failed(val message: UiText) : SaveStatus
 }
 
 /**
@@ -53,10 +57,10 @@ class TrackSaver(
 
     suspend fun save(track: Track) {
         if (track.isSaved || library.track(track.id)?.isSaved == true) {
-            set(track.id, SaveStatus.Done(remuxed = false, detail = "이미 저장됨"))
+            set(track.id, SaveStatus.Done(remuxed = false, detail = UiText.of(R.string.save_already_saved)))
             return
         }
-        val url = track.remoteUrl ?: run { set(track.id, SaveStatus.Failed("URL 없음")); return }
+        val url = track.remoteUrl ?: run { set(track.id, SaveStatus.Failed(UiText.of(R.string.save_no_url))); return }
         mutex.withLock {
             try {
                 set(track.id, SaveStatus.Downloading(null))
@@ -73,23 +77,23 @@ class TrackSaver(
                     is AudioRemuxer.Result.Remuxed -> {
                         library.upsertTrack(track.copy(localFile = result.file.name))
                         _stats.update { it.copy(remuxed = it.remuxed + 1) }
-                        set(track.id, SaveStatus.Done(true, "오디오만 저장 (${result.mime}, ${kb(result.file)} KB)"))
+                        set(track.id, SaveStatus.Done(true, UiText.of(R.string.save_done_remuxed, result.mime, kb(result.file))))
                     }
                     is AudioRemuxer.Result.Original -> {
                         library.upsertTrack(track.copy(localFile = result.file.name))
                         _stats.update { it.copy(original = it.original + 1) }
                         Log.i("TrackSaver", "fallback for ${track.id}: ${result.reason}")
-                        set(track.id, SaveStatus.Done(false, "원본 저장 (${result.reason}, ${kb(result.file)} KB)"))
+                        set(track.id, SaveStatus.Done(false, UiText.of(R.string.save_done_original, result.reason, kb(result.file))))
                     }
                     AudioRemuxer.Result.NoAudio -> {
                         tmp.delete()
                         _stats.update { it.copy(noAudio = it.noAudio + 1) }
-                        set(track.id, SaveStatus.Failed("오디오 트랙 없음"))
+                        set(track.id, SaveStatus.Failed(UiText.of(R.string.save_no_audio)))
                     }
                 }
             } catch (e: Exception) {
                 _stats.update { it.copy(failed = it.failed + 1) }
-                set(track.id, SaveStatus.Failed(e.message ?: e.javaClass.simpleName))
+                set(track.id, SaveStatus.Failed(e.toUiText()))
             }
         }
     }
@@ -97,7 +101,7 @@ class TrackSaver(
     private suspend fun download(url: String, dest: File, progress: (Float?) -> Unit) =
         withContext(Dispatchers.IO) {
             http.newCall(Request.Builder().url(url).build()).execute().use { res ->
-                if (!res.isSuccessful) throw IllegalStateException("다운로드 실패 HTTP ${res.code}")
+                if (!res.isSuccessful) throw LocalizedException(UiText.of(R.string.save_http_failed, res.code))
                 val body = res.body
                 val total = body.contentLength().takeIf { it > 0 }
                 // Content-Length는 서버가 거짓으로 줄 수 있으므로 아래 루프에서 실제 바이트 수도 센다.
@@ -129,7 +133,7 @@ class TrackSaver(
         }
 
     private fun tooLarge() =
-        IllegalStateException("파일이 너무 큼 (한도 ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB)")
+        LocalizedException(UiText.of(R.string.save_too_large, (MAX_DOWNLOAD_BYTES / (1024 * 1024)).toInt()))
 
     private fun kb(f: File) = f.length() / 1024
 

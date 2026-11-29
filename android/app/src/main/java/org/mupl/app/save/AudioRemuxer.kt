@@ -5,6 +5,8 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.util.Log
+import org.mupl.app.R
+import org.mupl.app.i18n.UiText
 import java.io.File
 import java.nio.ByteBuffer
 
@@ -21,7 +23,7 @@ object AudioRemuxer {
         /** 오디오만 남긴 파일 */
         data class Remuxed(val file: File, val mime: String) : Result
         /** remux 실패 또는 이미 오디오 전용 → 원본 보관 */
-        data class Original(val file: File, val reason: String) : Result
+        data class Original(val file: File, val reason: UiText) : Result
         /** 오디오 트랙 없음 */
         data object NoAudio : Result
     }
@@ -52,7 +54,7 @@ object AudioRemuxer {
         } catch (e: Exception) {
             extractor.release()
             Log.w(TAG, "extractor failed: ${e.message}")
-            return keepOriginal(input, outDir, baseName, originalExt, "extractor 실패: ${e.message}")
+            return keepOriginal(input, outDir, baseName, originalExt, UiText.of(R.string.reason_extractor_failed, e.message ?: e.javaClass.simpleName))
         }
 
         if (audioIndex < 0 || audioFormat == null) {
@@ -61,7 +63,7 @@ object AudioRemuxer {
         }
         if (!hasVideo) {
             extractor.release()
-            return keepOriginal(input, outDir, baseName, originalExt, "이미 오디오 전용")
+            return keepOriginal(input, outDir, baseName, originalExt, UiText.of(R.string.reason_audio_only))
         }
 
         val mime = audioFormat.getString(MediaFormat.KEY_MIME)!!
@@ -71,7 +73,7 @@ object AudioRemuxer {
         // 실측: 8ch 파일이 streams=5,coupled=3 → 8,0으로 바뀌어 디코딩 불가. 이런 파일은 원본 보관.
         if (mime == MediaFormat.MIMETYPE_AUDIO_OPUS && channels > 2) {
             extractor.release()
-            return keepOriginal(input, outDir, baseName, originalExt, "multichannel Opus(${channels}ch)")
+            return keepOriginal(input, outDir, baseName, originalExt, UiText.of(R.string.reason_multichannel, channels))
         }
         val (container, ext) = when (mime) {
             MediaFormat.MIMETYPE_AUDIO_OPUS, MediaFormat.MIMETYPE_AUDIO_VORBIS ->
@@ -80,7 +82,7 @@ object AudioRemuxer {
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4 to "m4a"
             else -> {
                 extractor.release()
-                return keepOriginal(input, outDir, baseName, originalExt, "remux 미지원 코덱: $mime")
+                return keepOriginal(input, outDir, baseName, originalExt, UiText.of(R.string.reason_unsupported_codec, mime))
             }
         }
 
@@ -113,18 +115,18 @@ object AudioRemuxer {
             muxer.stop()
             muxer.release()
             muxer = null
-            if (samples == 0) throw IllegalStateException("오디오 샘플 0개")
+            if (samples == 0) throw IllegalStateException("no audio samples")
             if (mime == MediaFormat.MIMETYPE_AUDIO_OPUS) restoreOpusPreSkip(audioFormat, part)
 
             val out = File(outDir, "$baseName.$ext")
             out.delete()
-            if (!part.renameTo(out)) throw IllegalStateException("rename 실패")
+            if (!part.renameTo(out)) throw IllegalStateException("rename failed")
             input.delete()
             return Result.Remuxed(out, mime)
         } catch (e: Exception) {
             Log.w(TAG, "remux failed ($mime): ${e.message}")
             part.delete()
-            return keepOriginal(input, outDir, baseName, originalExt, "remux 실패($mime): ${e.message}")
+            return keepOriginal(input, outDir, baseName, originalExt, UiText.of(R.string.reason_remux_failed, mime, e.message ?: e.javaClass.simpleName))
         } finally {
             runCatching { muxer?.release() }
             extractor.release()
@@ -158,7 +160,7 @@ object AudioRemuxer {
         }
     }
 
-    private fun keepOriginal(input: File, outDir: File, baseName: String, ext: String, reason: String): Result {
+    private fun keepOriginal(input: File, outDir: File, baseName: String, ext: String, reason: UiText): Result {
         val out = File(outDir, "$baseName.$ext")
         out.delete()
         if (!input.renameTo(out)) {
