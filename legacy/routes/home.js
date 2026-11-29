@@ -6,15 +6,11 @@ const { bannerMsgs, invalidMsg } = require('../util/messages')
 
 const router = Router()
 const defaultLocals = {
-  global_style: '/yotsuba.css',
   style: '/style.css',
-  favicon: '/favicon.ico',
   messages: [...bannerMsgs]
 }
 const blueLocals = {
-  global_style: '/yotsuba-blue.css',
   style: '/style-blue.css',
-  favicon: '/favicon-blue.ico',
   messages: [...bannerMsgs]
 }
 

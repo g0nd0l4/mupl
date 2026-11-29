@@ -35,6 +35,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## License
 MIT License, see [LICENSE](LICENSE). The original 4webm code in `legacy/` is © 2018 scootykins and contributors (declared MIT in `legacy/package.json`); the Android app in `android/` is © 2026 g0nd0l4.
 
-Some files in `legacy/static/` (the Yotsuba stylesheets, favicon and banner) came with upstream 4webm and appear to be 4chan site assets. They are not covered by this license.
+Upstream 4webm also shipped 4chan site assets in `static/` (the Yotsuba stylesheets, background gradients, favicon, and a board banner). They are not covered by this license and have been removed from `legacy/static/`, so the legacy app now loads only its own stylesheet; they remain in the upstream commit history inherited from 4webm.
 
 The LICENSE covers this repository's code only. It does not cover content from 4chan or VIP (see [Third-party sources](#third-party-sources)).
