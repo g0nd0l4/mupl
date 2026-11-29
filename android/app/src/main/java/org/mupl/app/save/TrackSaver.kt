@@ -100,29 +100,46 @@ class TrackSaver(
                 if (!res.isSuccessful) throw IllegalStateException("다운로드 실패 HTTP ${res.code}")
                 val body = res.body
                 val total = body.contentLength().takeIf { it > 0 }
-                body.byteStream().use { input ->
-                    dest.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        var read = 0L
-                        var lastReport = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            read += n
-                            if (read - lastReport > 256 * 1024) {
-                                lastReport = read
-                                progress(total?.let { read.toFloat() / it })
+                // Content-Length는 서버가 거짓으로 줄 수 있으므로 아래 루프에서 실제 바이트 수도 센다.
+                if (total != null && total > MAX_DOWNLOAD_BYTES) throw tooLarge()
+                try {
+                    body.byteStream().use { input ->
+                        dest.outputStream().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var read = 0L
+                            var lastReport = 0L
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                read += n
+                                if (read > MAX_DOWNLOAD_BYTES) throw tooLarge()
+                                out.write(buf, 0, n)
+                                if (read - lastReport > 256 * 1024) {
+                                    lastReport = read
+                                    progress(total?.let { read.toFloat() / it })
+                                }
                             }
                         }
                     }
+                } catch (e: Throwable) {
+                    dest.delete() // 중단된 부분 파일을 캐시에 남기지 않는다
+                    throw e
                 }
             }
         }
 
+    private fun tooLarge() =
+        IllegalStateException("파일이 너무 큼 (한도 ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB)")
+
     private fun kb(f: File) = f.length() / 1024
 
     companion object {
+        /**
+         * 트랙 하나당 다운로드 상한. 악의적인 M3U·서버가 끝없이 데이터를 보내 저장 공간을 채우는 것을 막는다.
+         * 4chan 첨부 파일과 VIP 곡은 이보다 훨씬 작다.
+         */
+        const val MAX_DOWNLOAD_BYTES: Long = 200L * 1024 * 1024
+
         /** 트랙 id → 파일명 (sha1 앞 16자). id에 /, : 등이 들어있어 그대로 쓸 수 없다. */
         fun safeName(id: String): String =
             MessageDigest.getInstance("SHA-1").digest(id.toByteArray())

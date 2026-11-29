@@ -21,7 +21,7 @@
 | `source/` | 입력을 `List<Track>`로 바꾸는 `Source` 구현체들 |
 | `playback/PlaybackService.kt` | Media3 `MediaSessionService`: 백그라운드 재생, 알림, 비디오 트랙 비활성화, 오류 곡 건너뛰기 |
 | `save/AudioRemuxer.kt` | `MediaExtractor` + `MediaMuxer`로 오디오만 remux (Opus/Vorbis → webm, AAC → m4a). 실패 시 원본 보관, 오디오가 없으면 저장 거부 |
-| `save/TrackSaver.kt` | 순차 다운로드 → remux → 라이브러리 등록. 세션별 remux/원본/무음/실패 통계 |
+| `save/TrackSaver.kt` | 순차 다운로드 → remux → 라이브러리 등록. 세션별 remux/원본/무음/실패 통계. 트랙당 200 MB 상한 (Content-Length와 실제 수신 바이트 둘 다 검사, 초과 시 부분 파일 삭제) |
 | `library/LibraryStore.kt` | `files/library.json` 하나에 트랙과 플레이리스트 저장 |
 | `backup/BackupManager.kt` | zip 백업: `library.json` + `playlists/*.m3u8` + (선택) `audio/*` |
 
