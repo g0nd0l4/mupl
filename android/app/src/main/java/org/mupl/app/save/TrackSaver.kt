@@ -37,6 +37,8 @@ class TrackSaver(
     private val library: LibraryStore,
     private val audioDir: File,
     cacheDir: File,
+    /** Settings: true = save the downloaded file as is, false = remux to audio only. */
+    private val keepOriginal: () -> Boolean = { false },
 ) {
     data class Stats(val remuxed: Int = 0, val original: Int = 0, val noAudio: Int = 0, val failed: Int = 0)
 
@@ -71,7 +73,7 @@ class TrackSaver(
 
                 set(track.id, SaveStatus.Processing)
                 val result = withContext(Dispatchers.IO) {
-                    AudioRemuxer.extractAudio(tmp, audioDir, safeName(track.id), ext)
+                    AudioRemuxer.extractAudio(tmp, audioDir, safeName(track.id), ext, remux = !keepOriginal())
                 }
                 when (result) {
                     is AudioRemuxer.Result.Remuxed -> {

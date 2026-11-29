@@ -18,7 +18,7 @@
 4. Translate the text between the tags. Keep the `name="..."` attributes, the XML comments are only there to help.
 5. Run the checks (see below), then open a pull request with just that one file.
 
-You do not need to register the language anywhere. The build generates the list of supported languages from the `values-*` folders (`generateLocaleConfig` in `app/build.gradle.kts`), so on Android 13+ it appears in **Settings → Apps → /mupl/ → Language** automatically. On older Android versions the app follows the system language.
+You do not need to register the language anywhere. The build generates the list of supported languages from the `values-*` folders (`generateLocaleConfig` in `app/build.gradle.kts`), so it appears automatically in the app's **Settings → App language** list (any Android version) and, on Android 13+, in the system's **Settings → Apps → /mupl/ → Language**. Both lists come from the same folders (`supportedLocales` and `generateLocaleConfig` in `app/build.gradle.kts`).
 
 A partial translation is fine. Any key you leave out falls back to English.
 

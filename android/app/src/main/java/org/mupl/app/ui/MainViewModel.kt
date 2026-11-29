@@ -12,7 +12,10 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import coil3.SingletonImageLoader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +31,8 @@ import org.mupl.app.i18n.toUiText
 import org.mupl.app.model.ResolvedList
 import org.mupl.app.model.Track
 import org.mupl.app.playback.PlaybackService
+import org.mupl.app.settings.SettingsStore
+import java.io.File
 import org.mupl.app.playback.toMediaItem
 
 data class BrowseState(
@@ -49,6 +54,9 @@ data class CatalogState(
 ) {
     companion object { const val ALL = "*" }
 }
+
+/** Bytes used by saved audio and by caches; -1 = not measured yet. */
+data class StorageInfo(val savedBytes: Long = -1, val cacheBytes: Long = -1)
 
 data class NowPlaying(
     val connected: Boolean = false,
@@ -269,6 +277,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         toast(UiText.plural(R.plurals.toast_files_added, tracks.size))
     }
 
+    // ---- Settings / storage ----
+
+    val settings: SettingsStore get() = app.settings
+
+    private val _storage = MutableStateFlow(StorageInfo())
+    val storage: StateFlow<StorageInfo> = _storage.asStateFlow()
+
+    fun refreshStorage() = viewModelScope.launch {
+        _storage.value = withContext(Dispatchers.IO) { StorageInfo(dirSize(app.libraryDir), dirSize(app.cacheDir)) }
+    }
+
+    /** Clears image and temporary caches. Downloads in progress (cache/dl) are left alone. */
+    fun clearCache() = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            SingletonImageLoader.get(app).let { loader ->
+                loader.memoryCache?.clear()
+                loader.diskCache?.clear()
+            }
+            app.cacheDir.listFiles()?.filter { it.name !in KEEP_IN_CACHE }?.forEach { it.deleteRecursively() }
+        }
+        toast(UiText.of(R.string.toast_cache_cleared))
+        refreshStorage()
+    }
+
+    private fun dirSize(dir: File): Long = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+
     // ---- Backup ----
 
     fun exportBackup(uri: Uri, includeAudio: Boolean) = app.appScope.launch {
@@ -295,6 +329,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val sharedBrowse = MutableStateFlow(BrowseState())
         val sharedCatalog = MutableStateFlow(CatalogState())
         val sharedToast = MutableStateFlow<UiText?>(null)
+
+        /** cache/dl: TrackSaver's in-progress downloads. image_cache: Coil, cleared through its own API. */
+        val KEEP_IN_CACHE = setOf("dl", "image_cache")
 
         /** runCatching과 달리 코루틴 취소는 오류로 삼키지 않고 다시 던진다 */
         inline fun <T> catching(block: () -> T): Result<T> = try {

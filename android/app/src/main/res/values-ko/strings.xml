@@ -146,4 +146,40 @@
     <string name="backup_cannot_open_output">출력 파일을 열 수 없습니다</string>
     <string name="backup_cannot_open">파일을 열 수 없습니다</string>
     <string name="backup_no_library">library.json이 없는 백업입니다</string>
+
+    <!-- Settings -->
+    <string name="settings_title">설정</string>
+    <string name="cd_settings">설정</string>
+    <string name="cd_back">뒤로</string>
+    <string name="settings_language">앱 언어</string>
+    <string name="settings_language_system">시스템 기본값</string>
+    <string name="settings_section_appearance">화면</string>
+    <string name="settings_theme">테마</string>
+    <string name="theme_system">시스템 기본값</string>
+    <string name="theme_light">라이트</string>
+    <string name="theme_dark">다크</string>
+    <string name="settings_dynamic_color">동적 색상</string>
+    <string name="settings_dynamic_color_desc">배경화면 색을 사용합니다 (Android 12 이상)</string>
+    <string name="settings_section_saving">저장·저장공간</string>
+    <string name="settings_keep_original">원본 파일 그대로 저장</string>
+    <string name="settings_keep_original_off">끔: 오디오만 추출해 저장합니다 (용량이 작음).</string>
+    <string name="settings_keep_original_on">켬: 내려받은 파일을 영상까지 그대로 저장합니다.</string>
+    <string name="settings_storage_saved">저장된 오디오: %1$s</string>
+    <string name="settings_storage_cache">캐시: %1$s</string>
+    <string name="settings_storage_measuring">계산 중…</string>
+    <string name="settings_clear_cache">캐시 비우기</string>
+    <string name="toast_cache_cleared">캐시를 비웠습니다</string>
+    <string name="settings_section_backup">백업</string>
+    <string name="settings_backup_desc">라이브러리와 플레이리스트를 zip 파일(JSON + M3U8)로 저장합니다. 저장된 오디오도 넣을 수 있습니다.</string>
+    <string name="settings_section_about">정보</string>
+    <string name="settings_version">버전</string>
+    <string name="settings_source_code">소스 코드</string>
+    <string name="settings_data_sources">데이터 출처</string>
+    <string name="settings_disclaimer">면책 조항</string>
+    <string name="disclaimer_text">이 앱은 어떠한 보증도 없이 \"있는 그대로\" 제공되며, 관리자는 사용으로 인해 생기는 어떠한 결과에도 책임지지 않습니다. 재생하거나 저장하는 콘텐츠의 저작권과 각 사이트 이용 약관 준수는 사용자 책임입니다. /mupl/은 4chan, VIP, 4webm 원작자와 제휴 관계가 없습니다.</string>
+    <string name="settings_license">라이선스</string>
+    <string name="settings_license_value">MIT 라이선스</string>
+    <string name="settings_oss_licenses">오픈소스 라이선스</string>
+    <string name="settings_oss_licenses_desc">이 앱이 사용하는 라이브러리</string>
+    <string name="reason_setting_original">설정에 따라 원본 보관</string>
 </resources>

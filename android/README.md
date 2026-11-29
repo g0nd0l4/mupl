@@ -18,7 +18,15 @@ The Browse tab loads a board catalog (default `/wsg/`, cached for 30 s) and reco
 - Device files: `+` on the Library tab (SAF, persistent permission)
 
 ## Languages
-The UI is in English (default) and Korean, and follows the system language. On Android 13+ you can also pick it per app in Settings → Apps → /mupl/ → Language. To add a language, see [TRANSLATING.md](TRANSLATING.md).
+The UI is in English (default) and Korean, and follows the system language. You can pick another one in the app's Settings (gear icon) → App language, on any Android version; on Android 13+ the system's per-app language setting works too. To add a language, see [TRANSLATING.md](TRANSLATING.md).
+
+## Settings
+The gear icon in the top bar opens Settings:
+- App language: system default or any bundled translation (the list is generated from the `values-*` folders)
+- Appearance: theme (system/light/dark) and dynamic color (Android 12+)
+- Saving and storage: keep original files instead of extracting audio, saved-audio and cache size, clear cache
+- Backup: export and import (moved here from the Library menu)
+- About: version, source code, data sources, disclaimer, license, and open-source licenses (Apache 2.0 text bundled in `res/raw/`)
 
 ## Structure
 | Path | Role |
@@ -28,6 +36,7 @@ The UI is in English (default) and Korean, and follows the system language. On A
 | `save/AudioRemuxer.kt` | Remuxes audio only with `MediaExtractor` + `MediaMuxer` (Opus/Vorbis → webm, AAC → m4a). Keeps the original file on failure and refuses files with no audio track |
 | `save/TrackSaver.kt` | Sequential download → remux → library entry, with per-session remuxed/original/no-audio/failed stats. Caps each track at 200 MB (checks both Content-Length and the bytes received, and deletes the partial file when over) |
 | `library/LibraryStore.kt` | Stores tracks and playlists in a single `files/library.json` |
+| `settings/` | `SettingsStore` (theme, dynamic color, keep original) and `AppLocales` (in-app language: LocaleManager on 13+, context wrapping on older) |
 | `i18n/UiText.kt` | Translatable text returned by non-UI code (`UiText`, `LocalizedException`) and resolved by the UI |
 | `res/values*/strings.xml` | UI strings: `values/` English (default), `values-ko/` Korean. Checked by `StringResourcesTest` |
 | `backup/BackupManager.kt` | Zip backup: `library.json` + `playlists/*.m3u8` + optionally `audio/*` |

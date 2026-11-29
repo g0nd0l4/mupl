@@ -1,6 +1,7 @@
 package org.mupl.app
 
 import android.app.Application
+import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -9,6 +10,8 @@ import org.mupl.app.backup.BackupManager
 import org.mupl.app.catalog.KeywordStore
 import org.mupl.app.library.LibraryStore
 import org.mupl.app.save.TrackSaver
+import org.mupl.app.settings.AppLocales
+import org.mupl.app.settings.SettingsStore
 import org.mupl.app.source.SourceRegistry
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -27,6 +30,8 @@ class MuplApp : Application() {
         private set
     lateinit var keywords: KeywordStore
         private set
+    lateinit var settings: SettingsStore
+        private set
 
     val libraryDir: File by lazy { File(filesDir, "audio").apply { mkdirs() } }
 
@@ -35,6 +40,11 @@ class MuplApp : Application() {
      * viewModelScope에서 돌리면 뒤로가기로 Activity가 닫힐 때 취소된다.
      */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Android 12 이하에서 앱 안에서 고른 언어를 적용 (13+는 시스템이 처리). */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocales.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -51,7 +61,8 @@ class MuplApp : Application() {
             .build()
         library = LibraryStore(File(filesDir, "library.json"), libraryDir)
         sources = SourceRegistry(http)
-        saver = TrackSaver(http, library, libraryDir, cacheDir)
+        settings = SettingsStore(this)
+        saver = TrackSaver(http, library, libraryDir, cacheDir, keepOriginal = { settings.keepOriginal.value })
         backup = BackupManager(this, library, libraryDir)
         keywords = KeywordStore(this)
     }

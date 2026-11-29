@@ -35,8 +35,9 @@ object AudioRemuxer {
      * @param outDir 라이브러리 디렉터리
      * @param baseName 확장자를 뺀 출력 파일명
      * @param originalExt 원본 확장자 (fallback 시 사용, 예: "webm")
+     * @param remux false면 오디오 트랙 유무만 확인하고 원본을 그대로 보관한다 (설정: 원본 파일 그대로 저장)
      */
-    fun extractAudio(input: File, outDir: File, baseName: String, originalExt: String): Result {
+    fun extractAudio(input: File, outDir: File, baseName: String, originalExt: String, remux: Boolean = true): Result {
         val extractor = MediaExtractor()
         var audioIndex = -1
         var audioFormat: MediaFormat? = null
@@ -60,6 +61,10 @@ object AudioRemuxer {
         if (audioIndex < 0 || audioFormat == null) {
             extractor.release()
             return Result.NoAudio
+        }
+        if (!remux) {
+            extractor.release()
+            return keepOriginal(input, outDir, baseName, originalExt, UiText.of(R.string.reason_setting_original))
         }
         if (!hasVideo) {
             extractor.release()

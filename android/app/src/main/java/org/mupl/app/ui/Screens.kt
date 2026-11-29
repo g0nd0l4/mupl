@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -136,10 +137,23 @@ fun MuplScreen(vm: MainViewModel) {
         toast?.let { Toast.makeText(ctx, it.resolve(ctx.resources), Toast.LENGTH_SHORT).show(); vm.toastShown() }
     }
     val browse by vm.browse.collectAsStateWithLifecycle()
-    LaunchedEffect(browse.loading) { if (browse.loading) tab = Tab.Browse }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(browse.loading) { if (browse.loading) { tab = Tab.Browse; showSettings = false } }
+
+    if (showSettings) {
+        SettingsScreen(vm, onBack = { showSettings = false })
+        return
+    }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.title_with_tab, stringResource(R.string.app_name), stringResource(tab.label))) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.title_with_tab, stringResource(R.string.app_name), stringResource(tab.label))) },
+                actions = {
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.cd_settings)) }
+                },
+            )
+        },
         bottomBar = {
             Column {
                 MiniPlayer(vm)
@@ -530,22 +544,12 @@ private fun LibraryTab(vm: MainViewModel) {
     val stats by vm.saveStats.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     var savedOnly by rememberSaveable { mutableStateOf(true) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var exportDialog by remember { mutableStateOf(false) }
-    var includeAudio by remember { mutableStateOf(true) }
     var addTarget by remember { mutableStateOf<List<Track>?>(null) }
     var confirmDelete by remember { mutableStateOf<Track?>(null) }
 
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addLocalFiles(uris)
     }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        uri?.let { vm.exportBackup(it, includeAudio) }
-    }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { vm.importBackup(it) }
-    }
-
     val tracks = if (savedOnly) lib.tracks.filter { it.isSaved } else lib.tracks
 
     Column(Modifier.fillMaxSize()) {
@@ -556,15 +560,6 @@ private fun LibraryTab(vm: MainViewModel) {
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { pickFiles.launch(arrayOf("audio/*", "video/webm", "video/mp4")) }) {
                 Icon(Icons.Filled.Add, stringResource(R.string.cd_add_device_files))
-            }
-            Box {
-                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.cd_menu)) }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_export_backup)) }, onClick = { menuOpen = false; exportDialog = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_import_backup)) }, onClick = {
-                        menuOpen = false; importLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
-                    })
-                }
             }
         }
         if (stats.remuxed + stats.original + stats.noAudio + stats.failed > 0) {
@@ -601,25 +596,6 @@ private fun LibraryTab(vm: MainViewModel) {
         }
     }
 
-    if (exportDialog) {
-        AlertDialog(
-            onDismissRequest = { exportDialog = false },
-            title = { Text(stringResource(R.string.menu_export_backup)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.export_dialog_body))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = includeAudio, onCheckedChange = { includeAudio = it })
-                        Text(stringResource(R.string.export_include_audio))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { exportDialog = false; exportLauncher.launch("mupl-backup.zip") }) { Text(stringResource(R.string.action_export)) }
-            },
-            dismissButton = { TextButton(onClick = { exportDialog = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
-    }
     confirmDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },

@@ -14,6 +14,21 @@ val muplVersionCode: Int = run {
     x * 10000 + y * 100 + z
 }
 
+// 앱 안 언어 선택 목록: values-*/strings.xml 폴더에서 자동으로 만든다 (번역 기여자는 폴더만 추가).
+// 폴더 이름(ko, pt-rBR, b+sr+Latn) → BCP 47 태그(ko, pt-BR, sr-Latn). values/ 는 영어(resources.properties).
+val supportedLocales: List<String> = listOf("en") + file("src/main/res").listFiles().orEmpty()
+    .filter { it.isDirectory && it.name.startsWith("values-") && File(it, "strings.xml").isFile }
+    .mapNotNull { dir ->
+        val q = dir.name.removePrefix("values-")
+        when {
+            q.startsWith("b+") -> q.removePrefix("b+").replace('+', '-')
+            Regex("""[a-z]{2,3}""").matches(q) -> q
+            Regex("""[a-z]{2,3}-r[A-Z]{2}""").matches(q) -> q.replace("-r", "-")
+            else -> null // values-night 등 언어가 아닌 qualifier
+        }
+    }
+    .sorted()
+
 android {
     namespace = "org.mupl.app"
     compileSdk {
@@ -26,6 +41,10 @@ android {
         targetSdk = 37
         versionCode = muplVersionCode
         versionName = muplVersion
+        buildConfigField(
+            "String[]", "SUPPORTED_LOCALES",
+            supportedLocales.joinToString(prefix = "{", postfix = "}") { "\"$it\"" },
+        )
     }
 
     buildTypes {
@@ -40,6 +59,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     androidResources {
