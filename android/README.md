@@ -47,6 +47,24 @@ Build output goes to `%LOCALAPPDATA%\mupl-build\` to keep it out of Nextcloud sy
 
 The release build is signed with the debug key for personal installs. Replace it with your own keystore before distributing.
 
+## Versioning
+Versions are written `x.y.z` (tags `vx.y.z`):
+
+| Part | Meaning | When it goes up | Resets |
+|---|---|---|---|
+| `x` | Official release | `0` while pre-release, `1` at the first official release | `y` and `z` to 0 |
+| `y` | Feature improvements | A release that adds or improves a feature | `z` to 0 |
+| `z` | Bug fixes | A release that only fixes bugs | — |
+
+Example: `0.1.0` → bug fix `0.1.1` → bug fix `0.1.2` → new feature `0.2.0` → official release `1.0.0`. This matches [Semantic Versioning](https://semver.org/) ordering, so GitHub and Android sort releases correctly.
+
+The version is set in one place, `muplVersion` in `gradle.properties`. The build derives `versionName` from it and `versionCode` as `x*10000 + y*100 + z` (for example `0.2.1` → 201), so `y` and `z` must stay below 100. The build fails if the value is not `x.y.z`.
+
+Release steps:
+1. Bump `muplVersion` and commit (`Release x.y.z`).
+2. Build the APK (`.\gradlew.bat clean testDebugUnitTest assembleRelease`).
+3. Tag the commit `vx.y.z`, push the tag, and attach the APK to a GitHub release named `vx.y.z`.
+
 ## Known limitations (measured on an emulator, 2026-11-28)
 - When `MediaMuxer` (WebM) rewrites the OpusHead, it sets Opus pre-skip to 0 and breaks the multistream channel mapping (3+ channels). The app therefore patches the original pre-skip back in, and keeps the original file for Opus with 3+ channels.
 - When a backup is imported, tracks that are not already in an existing playlist are appended at the end, not at their original position.

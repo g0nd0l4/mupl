@@ -4,6 +4,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// 버전은 gradle.properties의 muplVersion(x.y.z) 한 곳에서만 정한다. 규칙은 README "Versioning".
+val muplVersion: String = providers.gradleProperty("muplVersion").get()
+val muplVersionCode: Int = run {
+    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(muplVersion)?.destructured?.toList()?.map(String::toInt)
+        ?: error("muplVersion must be x.y.z, got '$muplVersion'")
+    val (x, y, z) = parts
+    require(y < 100 && z < 100) { "muplVersion $muplVersion: y and z must be < 100 for versionCode" }
+    x * 10000 + y * 100 + z
+}
+
 android {
     namespace = "org.mupl.app"
     compileSdk {
@@ -14,8 +24,8 @@ android {
         applicationId = "org.mupl.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = muplVersionCode
+        versionName = muplVersion
     }
 
     buildTypes {
