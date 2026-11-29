@@ -282,6 +282,7 @@ private fun BrowseTab(vm: MainViewModel) {
             Text(result.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${result.tracks.size}곡" + (result.note?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
             if (result.tracks.any { it.source == "4chan" }) FourChanCredit()
+            if (result.tracks.any { it.source == "vip" }) VipCredit()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Button(onClick = { vm.play(result.tracks, 0) }, enabled = result.tracks.isNotEmpty()) { Text("전체 재생") }
                 OutlinedButton(onClick = { vm.save(result.tracks) }, enabled = result.tracks.isNotEmpty()) { Text("전체 저장") }
@@ -317,14 +318,21 @@ private fun BrowseTab(vm: MainViewModel) {
  * (https://github.com/4chan/4chan-API, API Terms of Service 3).
  */
 @Composable
-private fun FourChanCredit() {
+private fun FourChanCredit() = SourceCredit("출처: 4chan.org", "https://www.4chan.org/")
+
+/** VIP는 표시 의무는 없지만, vip-html5-player처럼 관리자(Cats777)와 사이트를 밝힌다. */
+@Composable
+private fun VipCredit() = SourceCredit("출처: VIP (vipvgm.net) · Cats777", "https://www.vipvgm.net/")
+
+@Composable
+private fun SourceCredit(text: String, url: String) {
     val uriHandler = LocalUriHandler.current
     Text(
-        "출처: 4chan.org",
+        text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.primary,
         textDecoration = TextDecoration.Underline,
-        modifier = Modifier.clickable { uriHandler.openUri("https://www.4chan.org/") },
+        modifier = Modifier.clickable { uriHandler.openUri(url) },
     )
 }
 
