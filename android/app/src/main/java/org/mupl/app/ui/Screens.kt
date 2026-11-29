@@ -101,7 +101,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -279,6 +281,7 @@ private fun BrowseTab(vm: MainViewModel) {
             }
             Text(result.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${result.tracks.size}곡" + (result.note?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+            if (result.tracks.any { it.source == "4chan" }) FourChanCredit()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Button(onClick = { vm.play(result.tracks, 0) }, enabled = result.tracks.isNotEmpty()) { Text("전체 재생") }
                 OutlinedButton(onClick = { vm.save(result.tracks) }, enabled = result.tracks.isNotEmpty()) { Text("전체 저장") }
@@ -307,6 +310,22 @@ private fun BrowseTab(vm: MainViewModel) {
             onNew = { name -> vm.createPlaylist(name, tracks); addTarget = null },
             onDismiss = { addTarget = null })
     }
+}
+
+/**
+ * 4chan API 약관: 앱이 보여 주는 정보의 출처가 4chan임을 밝히고 링크를 제공해야 한다
+ * (https://github.com/4chan/4chan-API, API Terms of Service 3).
+ */
+@Composable
+private fun FourChanCredit() {
+    val uriHandler = LocalUriHandler.current
+    Text(
+        "출처: 4chan.org",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        textDecoration = TextDecoration.Underline,
+        modifier = Modifier.clickable { uriHandler.openUri("https://www.4chan.org/") },
+    )
 }
 
 /**
@@ -355,6 +374,7 @@ private fun CatalogPanel(vm: MainViewModel) {
             Column(Modifier.weight(1f)) {
                 Text("카탈로그 ${cat.threads.size}개 스레드", style = MaterialTheme.typography.bodyMedium)
                 Text("음악 추천 ${recommended.size}개", style = MaterialTheme.typography.bodySmall)
+                FourChanCredit()
             }
             IconButton(onClick = { if (boardEdit != cat.board) vm.setBoard(boardEdit) else vm.loadCatalog(force = true) }) {
                 Icon(Icons.Filled.Refresh, "새로고침")

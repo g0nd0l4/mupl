@@ -20,4 +20,8 @@ This repository is an unofficial personal fork. It is not affiliated with the or
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE MAINTAINER OF THIS REPOSITORY BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
 
 ## License
-The original 4webm is distributed under the MIT License (see `legacy/package.json`). 4webm © scootykins and contributors.
+MIT License, see [LICENSE](LICENSE). The original 4webm code in `legacy/` is © 2018 scootykins and contributors (declared MIT in `legacy/package.json`); the Android app in `android/` is © 2026 g0nd0l4.
+
+Some files in `legacy/static/` (the Yotsuba stylesheets, favicon and banner) came with upstream 4webm and appear to be 4chan site assets. They are not covered by this license.
+
+Thread data and media come from [4chan](https://www.4chan.org) through its public API; the app credits 4chan as the source, as the [4chan API terms](https://github.com/4chan/4chan-API) require.
