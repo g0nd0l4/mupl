@@ -50,7 +50,7 @@ cd android
 .\gradlew.bat assembleDebug
 ```
 
-Build output goes to `%LOCALAPPDATA%\mupl-build\` to keep it out of Nextcloud sync (see `build.gradle.kts`).
+Build output goes to `%LOCALAPPDATA%\mupl-build\` so that a cloud-synced checkout does not sync or break the build outputs (see `build.gradle.kts`).
 - release: `%LOCALAPPDATA%\mupl-build\app\outputs\apk\release\app-release.apk`
 - debug: `%LOCALAPPDATA%\mupl-build\app\outputs\apk\debug\app-debug.apk`
 

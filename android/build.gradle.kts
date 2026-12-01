@@ -4,8 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
 }
 
-// 이 저장소는 Nextcloud 동기화 폴더 안에 있다. Nextcloud가 build/ 산출물을 가상 파일(reparse point)로
-// 바꾸면 Gradle이 snapshot을 못 떠서 빌드가 깨지므로, 빌드 출력은 동기화 밖(%LOCALAPPDATA%\mupl-build)에 둔다.
+// Build output goes outside the source tree (%LOCALAPPDATA%\mupl-build on Windows). When the checkout sits
+// in a cloud-synced folder, the sync client can turn build/ outputs into placeholder files (reparse points)
+// that Gradle cannot snapshot, which breaks the build.
 val externalBuildRoot: File? = System.getenv("LOCALAPPDATA")?.let { File(it, "mupl-build") }
 if (externalBuildRoot != null) {
     allprojects {
