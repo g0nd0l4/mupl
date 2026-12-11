@@ -2,6 +2,8 @@
 
 The web version of /mupl/: a PWA for iPhone (Safari → Share → Add to Home Screen) and any desktop browser. It does what the Android app does except saving files: browse a 4chan board catalog with the music keyword chips, open threads, VIP rosters, M3U/XSPF and media URLs, play them as a queue, and keep a library and playlists.
 
+**Open it:** <https://g0nd0l4.github.io/mupl/>
+
 > Provided "as is"; see the [disclaimer in the root README](../README.md#disclaimer).
 
 ## How it reaches the sources

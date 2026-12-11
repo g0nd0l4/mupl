@@ -7,6 +7,10 @@ The name is written board-style as /mupl/ for display; identifiers (repository, 
 
 This repository is an unofficial personal fork. It is not affiliated with the original 4webm repository, and its author has not reviewed or endorsed it.
 
+## Get it
+- **Android**: download the APK from [Releases](https://github.com/g0nd0l4/mupl/releases/latest).
+- **Web (iPhone, PC)**: open <https://g0nd0l4.github.io/mupl/>. On iPhone, Safari → Share → Add to Home Screen. 4chan data in the web version comes from a snapshot refreshed about every 30 minutes (see [web/README.md](web/README.md#4chan-snapshot)).
+
 ## Contents
 | Path | Description |
 |---|---|
