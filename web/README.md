@@ -61,4 +61,4 @@ npm run build
 
 ## Not verified yet
 - iPhone Safari: playing webm (Opus/Vorbis), and moving to the next track while the screen is off.
-- The Worker has not been deployed; only the dev-server relay has been used.
+- The Worker relay does not work: deployed to workers.dev on 2026-12-11, every relayed catalog and thread request got 403 from `a.4cdn.org`, while the same request from a home connection got 200. 4chan appears to refuse requests that come from Cloudflare Workers. The Worker was deleted. Until another relay exists, 4chan works only through the dev server (`npm run dev`, which requests from your own connection); VIP and playlist URLs work in any build.

@@ -1,5 +1,7 @@
 # 4chan API relay
 
+> **Does not work as of 2026-12-11.** Deployed to workers.dev, every request it relayed got 403 (`{}`) from `a.4cdn.org`; the same request from a home connection got 200. 4chan appears to refuse requests from Cloudflare Workers, so this relay is kept for reference only.
+
 Browsers may call `a.4cdn.org` only from `boards.4chan.org` (CORS), so the web app reads catalogs and threads through this Cloudflare Worker.
 
 - Relays only `GET /<board>/catalog.json` and `GET /<board>/thread/<no>.json`; everything else is 404.
