@@ -19,6 +19,17 @@ function update(fn: (s: LibraryState) => LibraryState) {
   save(KEY, next)
 }
 
+/** crypto.randomUUID exists only in secure contexts (https, localhost); plain-http LAN testing lacks it. */
+function newId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = new Uint8Array(16)
+  crypto.getRandomValues(b)
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
 const isSaved = (t: Track) => !!(t.localFile || t.localUri)
 const byNewest = (a: Track, b: Track) => b.addedAt - a.addedAt
 
@@ -43,7 +54,7 @@ export function removeTrack(id: string) {
 }
 
 export function createPlaylist(name: string, initial: Track[] = []): Playlist {
-  const p: Playlist = { id: crypto.randomUUID(), name: name.trim() || 'Playlist', trackIds: [] }
+  const p: Playlist = { id: newId(), name: name.trim() || 'Playlist', trackIds: [] }
   update((s) => ({ ...s, playlists: [...s.playlists, p] }))
   if (initial.length) addToPlaylist(p.id, initial)
   return p

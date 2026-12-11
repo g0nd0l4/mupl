@@ -18,12 +18,22 @@ export function Dialog({ title, onClose, children, actions, wide }: {
     if (d && !d.open) d.showModal()
   }, [])
   return (
-    <dialog ref={ref} class={wide ? 'wide' : undefined} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} class={wide ? 'wide' : undefined} onClose={onClose} onClick={(e) => isBackdropClick(e, ref.current) && onClose()}>
       <h2>{title}</h2>
       <div class="dialog-body">{children}</div>
       <div class="dialog-actions">{actions ?? <button type="button" class="text" onClick={onClose}>{t('action_close')}</button>}</div>
     </dialog>
   )
+}
+
+/**
+ * A click on the backdrop targets the <dialog> itself, but so does a click on its own padding. Only a click
+ * outside the dialog's box is a backdrop click. (Keyboard "clicks" have no coordinates: clientX/Y are 0.)
+ */
+function isBackdropClick(e: MouseEvent, d: HTMLDialogElement | null): boolean {
+  if (!d || e.target !== d || (e.clientX === 0 && e.clientY === 0)) return false
+  const r = d.getBoundingClientRect()
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
 }
 
 export function NameDialog({ title, initial, onDone, onClose }: { title: string; initial: string; onDone: (name: string) => void; onClose: () => void }) {

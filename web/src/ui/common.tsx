@@ -1,5 +1,5 @@
 import type { Track } from '../model'
-import { now } from '../player'
+import { currentId } from '../player'
 import { t } from '../i18n'
 import { Menu } from './dialogs'
 
@@ -15,7 +15,7 @@ export function Thumb({ src }: { src?: string | null }) {
 }
 
 export function TrackRow({ track, onPlay, menu }: { track: Track; onPlay: () => void; menu: { label: string; onSelect: () => void; danger?: boolean }[] }) {
-  const current = now.value.track?.id === track.id
+  const current = currentId.value === track.id
   return (
     <li class={`track${current ? ' current' : ''}`}>
       <button type="button" class="track-main" onClick={onPlay}>

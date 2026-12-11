@@ -278,3 +278,7 @@ button.item:hover, a.item:hover { background: var(--surface-2); }
   font-size: 14px;
   z-index: 20;
 }
+
+/* Volume (hidden on iOS, see player.ts) */
+.player .volume { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; }
+.player .volume input[type='range'] { width: min(200px, 50vw); }

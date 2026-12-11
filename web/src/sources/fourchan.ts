@@ -10,7 +10,14 @@ import { htmlToText } from './html'
  * through a relay: the dev server in development, the Cloudflare Worker in web/worker/ in production.
  * Media plays straight from i.4cdn.org (see player.ts). https://github.com/4chan/4chan-API
  */
-export const API_BASE: string = (import.meta.env?.VITE_FOURCHAN_API as string | undefined) ?? '/4chan-api'
+const configuredApi = (import.meta.env?.VITE_FOURCHAN_API as string | undefined)?.trim() || null
+/** null in a production build made without VITE_FOURCHAN_API: there is no dev proxy to fall back to. */
+export const API_BASE: string | null = configuredApi ?? (import.meta.env?.PROD ? null : '/4chan-api')
+
+function api(path: string): string {
+  if (API_BASE == null) throw new SourceError(ui.res('web_relay_missing'))
+  return `${API_BASE}${path}`
+}
 
 const MEDIA_EXTS = new Set(['.webm', '.mp4'])
 const BOARD_RE = /^[a-z0-9]{1,6}$/
@@ -61,7 +68,7 @@ export async function resolveThread(input: string): Promise<ResolvedList> {
   const { board, no } = ref
   let body: string
   try {
-    body = await rateLimited(() => getText(`${API_BASE}/${board}/thread/${no}.json`))
+    body = await rateLimited(() => getText(api(`/${board}/thread/${no}.json`)))
   } catch (e) {
     throw new SourceError(ui.res('src_4chan_fetch_failed', e instanceof SourceError ? e.text : String(e)), { cause: e })
   }
@@ -94,7 +101,7 @@ export async function fetchCatalog(board: string, force = false): Promise<Catalo
   const cached = catalogCache.get(b)
   const now = Date.now()
   if (cached && (now - cached.at < CATALOG_TTL_MS || (force && now - cached.at < 10_000))) return cached.threads
-  const body = await rateLimited(() => getText(`${API_BASE}/${b}/catalog.json`))
+  const body = await rateLimited(() => getText(api(`/${b}/catalog.json`)))
   const threads = parseCatalog(b, JSON.parse(body))
   catalogCache.set(b, { at: now, threads })
   return threads

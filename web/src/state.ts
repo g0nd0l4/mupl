@@ -1,7 +1,8 @@
 import { signal } from '@preact/signals'
 import type { CatalogThread } from './catalog/keywords'
-import { errorText, type UiText } from './i18n'
-import type { ResolvedList } from './model'
+import { errorText, ui, type UiText } from './i18n'
+import type { ResolvedList, Track } from './model'
+import { play } from './player'
 import { fetchCatalog } from './sources/fourchan'
 import { resolveInput } from './sources'
 import { board } from './settings'
@@ -30,15 +31,30 @@ export function showToast(msg: UiText) {
   toastTimer = setTimeout(() => (toast.value = null), 3500)
 }
 
+/** Only the most recent resolve() may write its result; an older, slower one is dropped. */
+let latestResolve = 0
+
 export async function resolve(input = browse.value.input) {
   if (!input.trim()) return
+  const id = ++latestResolve
   browse.value = { ...browse.value, input, loading: true, error: null }
   try {
     const result = await resolveInput(input)
-    browse.value = { ...browse.value, loading: false, result }
+    if (id === latestResolve) browse.value = { ...browse.value, loading: false, result }
   } catch (e) {
-    browse.value = { ...browse.value, loading: false, error: errorText(e) }
+    if (id === latestResolve) browse.value = { ...browse.value, loading: false, error: errorText(e) }
   }
+}
+
+/** Plays from a list, or explains why the tapped track cannot play on the web. */
+export function playFrom(tracks: Track[], index: number) {
+  if (!play(tracks, index)) showToast(ui.res('web_cannot_play'))
+}
+
+/** "Play all": starts at the first track the browser can stream. */
+export function playAll(tracks: Track[]) {
+  const first = tracks.findIndex((t) => t.remoteUrl)
+  playFrom(tracks, Math.max(0, first))
 }
 
 export const clearResult = () => (browse.value = { ...browse.value, result: null, error: null })

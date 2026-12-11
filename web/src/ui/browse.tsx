@@ -3,10 +3,9 @@ import { customKeyword, defaultKeywords, filterThreads, labelsFor, rank, recomme
 import { resolve as resolveText, t, tp } from '../i18n'
 import { addToPlaylist, createPlaylist, library } from '../library'
 import type { Track } from '../model'
-import { play } from '../player'
 import { ROSTERS } from '../sources/vip'
 import { addKeyword, board, customKeywords, removeKeyword } from '../settings'
-import { ALL, browse, catalog, clearResult, ensureCatalog, loadCatalog, openThread, resolve, setBoard, showToast } from '../state'
+import { ALL, browse, catalog, clearResult, ensureCatalog, loadCatalog, openThread, playAll, playFrom, resolve, setBoard, showToast } from '../state'
 import { ui } from '../i18n'
 import { AddToPlaylistDialog, Dialog } from './dialogs'
 import { FourChanCredit, Thumb, TrackRow, VipCredit } from './common'
@@ -39,13 +38,13 @@ export function BrowseTab() {
             {r.tracks.some((x) => x.source === '4chan') && <FourChanCredit />}
             {r.tracks.some((x) => x.source === 'vip') && <VipCredit />}
             <div class="row gap">
-              <button type="button" class="filled" disabled={!r.tracks.length} onClick={() => play(r.tracks, 0)}>{t('action_play_all')}</button>
+              <button type="button" class="filled" disabled={!r.tracks.length} onClick={() => playAll(r.tracks)}>{t('action_play_all')}</button>
               <button type="button" class="outlined" disabled={!r.tracks.length} onClick={() => setAddTarget(r.tracks)}>{t('action_add_to_list')}</button>
             </div>
           </div>
           <ul class="list">
             {r.tracks.map((tr, i) => (
-              <TrackRow key={tr.id} track={tr} onPlay={() => play(r.tracks, i)}
+              <TrackRow key={tr.id} track={tr} onPlay={() => playFrom(r.tracks, i)}
                 menu={[{ label: t('action_add_to_playlist'), onSelect: () => setAddTarget([tr]) }]} />
             ))}
           </ul>

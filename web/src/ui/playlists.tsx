@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks'
+import { playAll, playFrom } from '../state'
 import { t, tp } from '../i18n'
 import { createPlaylist, deletePlaylist, library, moveInPlaylist, removeFromPlaylist, renamePlaylist } from '../library'
 import type { Playlist, Track } from '../model'
-import { play } from '../player'
 import { ConfirmDialog, Menu, NameDialog } from './dialogs'
 import { TrackRow } from './common'
 import { Icon } from './icons'
@@ -52,12 +52,12 @@ function PlaylistDetail({ playlist, onBack }: { playlist: Playlist; onBack: () =
         </div>
         <p class="muted small">{tp('track_count', tracks.length)}</p>
         <div class="row gap">
-          <button type="button" class="filled" disabled={!tracks.length} onClick={() => play(tracks, 0)}>{t('action_play_all')}</button>
+          <button type="button" class="filled" disabled={!tracks.length} onClick={() => playAll(tracks)}>{t('action_play_all')}</button>
         </div>
       </div>
       <ul class="list">
         {tracks.map((tr, i) => (
-          <TrackRow key={tr.id} track={tr} onPlay={() => play(tracks, i)} menu={[
+          <TrackRow key={tr.id} track={tr} onPlay={() => playFrom(tracks, i)} menu={[
             ...(i > 0 ? [{ label: t('action_move_up'), onSelect: () => moveInPlaylist(playlist.id, i, i - 1) }] : []),
             ...(i < tracks.length - 1 ? [{ label: t('action_move_down'), onSelect: () => moveInPlaylist(playlist.id, i, i + 1) }] : []),
             { label: t('action_remove_from_playlist'), onSelect: () => removeFromPlaylist(playlist.id, tr.id), danger: true },

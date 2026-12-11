@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { cycleRepeat, next, now, prev, seek, toggleShuffle, togglePlay } from '../player'
+import { cycleRepeat, muted, next, now, prev, seek, setVolume, toggleMute, toggleShuffle, togglePlay, volume, volumeSupported } from '../player'
 import { IconButton } from './icons'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -24,6 +24,19 @@ export function MiniPlayer() {
         <IconButton name="next" label={t('cd_next')} onClick={next} />
         <IconButton name={n.repeat === 'one' ? 'repeatOne' : 'repeat'} label={t('cd_repeat')} active={n.repeat !== 'off'} onClick={cycleRepeat} />
       </div>
+      {volumeSupported && <Volume />}
     </section>
+  )
+}
+
+/** Hidden on iOS, where only the hardware buttons change the volume (see player.ts). */
+function Volume() {
+  const off = muted.value || volume.value === 0
+  return (
+    <div class="volume">
+      <IconButton name={off ? 'volumeOff' : 'volume'} label={t(off ? 'player_unmute' : 'player_mute')} onClick={toggleMute} />
+      <input type="range" min={0} max={1} step={0.01} value={muted.value ? 0 : volume.value} aria-label={t('player_volume')}
+        onInput={(e) => setVolume(Number(e.currentTarget.value))} />
+    </div>
   )
 }

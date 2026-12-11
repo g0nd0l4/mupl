@@ -158,6 +158,8 @@
     <string name="src_not_found">Not found (404): %1$s</string>
     <!-- %1$d = HTTP status code, %2$s = URL -->
     <string name="src_http_error">HTTP %1$d: %2$s</string>
+    <!-- %1$s = URL -->
+    <string name="src_network_error">Network error. Check your connection. (%1$s)</string>
     <string name="src_4chan_bad_url">Couldn\'t read the 4chan thread address.</string>
     <!-- %1$s = underlying error -->
     <string name="src_4chan_fetch_failed">Couldn\'t fetch the thread. It may have been deleted, or removed from the archive too. (%1$s)</string>
@@ -213,4 +215,11 @@
     <string name="settings_oss_licenses">Open-source licenses</string>
     <string name="settings_oss_licenses_desc">Libraries used by this app</string>
     <string name="reason_setting_original">kept by setting</string>
+
+    <!-- Web app only (web/): Android does not use these. -->
+    <string name="web_cannot_play">This track is a file on a phone and can\'t be played in the browser.</string>
+    <string name="web_relay_missing">4chan is not available in this build: the relay address (VITE_FOURCHAN_API) was not set.</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_mute">Mute</string>
+    <string name="player_unmute">Unmute</string>
 </resources>

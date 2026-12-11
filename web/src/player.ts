@@ -1,5 +1,6 @@
-import { signal } from '@preact/signals'
+import { computed, effect, signal } from '@preact/signals'
 import type { Track } from './model'
+import { load as loadStored, save as saveStored } from './storage'
 
 /**
  * Queue player on one <audio> element. webm/mp4 files with a video track play as audio only.
@@ -7,6 +8,8 @@ import type { Track } from './model'
  * site as the referrer. Media elements have no referrerpolicy attribute, so index.html sets
  * <meta name="referrer" content="no-referrer"> for the whole page.
  * The Media Session API supplies the lock-screen and hardware media keys.
+ * Volume: iOS ignores HTMLMediaElement.volume (only the hardware buttons change it), so volumeSupported is
+ * false there and the UI hides the volume control.
  */
 export type RepeatMode = 'off' | 'all' | 'one'
 
@@ -21,6 +24,27 @@ export interface NowPlaying {
 
 export const now = signal<NowPlaying>({ track: null, playing: false, position: 0, duration: 0, shuffle: false, repeat: 'off' })
 
+/** Only changes when the track changes, so list rows do not re-render on every timeupdate. */
+export const currentId = computed(() => now.value.track?.id ?? null)
+
+const VOLUME_KEY = 'mupl.volume'
+const storedVolume = loadStored(VOLUME_KEY, { volume: 1, muted: false })
+export const volume = signal<number>(Math.min(1, Math.max(0, Number(storedVolume.volume) || 0)))
+export const muted = signal<boolean>(!!storedVolume.muted)
+effect(() => saveStored(VOLUME_KEY, { volume: volume.value, muted: muted.value }))
+
+/** False where scripts cannot change the volume (iOS): setting it is ignored and reads back unchanged. */
+export const volumeSupported = (() => {
+  if (typeof Audio === 'undefined') return false
+  try {
+    const probe = new Audio()
+    probe.volume = 0.5
+    return probe.volume === 0.5
+  } catch {
+    return false
+  }
+})()
+
 let audio: HTMLAudioElement | null = null
 let queue: Track[] = []
 /** Play order: indices into queue. Identity unless shuffle is on. */
@@ -34,6 +58,10 @@ function el(): HTMLAudioElement {
   if (audio) return audio
   const a = new Audio()
   a.preload = 'auto'
+  effect(() => {
+    a.volume = volume.value
+    a.muted = muted.value
+  })
   a.addEventListener('play', () => set({ playing: true }))
   a.addEventListener('pause', () => set({ playing: false }))
   a.addEventListener('timeupdate', () => set({ position: a.currentTime }))
@@ -61,15 +89,18 @@ function shuffled(n: number, first: number): number[] {
   return [first, ...rest]
 }
 
-export function play(tracks: Track[], startIndex: number) {
+/** Plays tracks from startIndex. Returns false when that track cannot be streamed (no remote URL). */
+export function play(tracks: Track[], startIndex: number): boolean {
+  const first = tracks[startIndex]
+  if (!first?.remoteUrl) return false
   const playable = tracks.filter((t) => t.remoteUrl)
-  if (!playable.length) return
-  const start = Math.max(0, playable.indexOf(tracks[startIndex]))
+  const start = playable.indexOf(first)
   queue = playable
   order = now.value.shuffle ? shuffled(queue.length, start) : [...queue.keys()]
   pos = now.value.shuffle ? 0 : start
   failuresInARow = 0
   load()
+  return true
 }
 
 function load() {
@@ -77,7 +108,11 @@ function load() {
   const track = queue[order[pos]]
   set({ track, position: 0, duration: 0 })
   a.src = track.remoteUrl!
-  void a.play().catch(() => set({ playing: false }))
+  // AbortError only means a newer load() replaced this one; any other rejection (for example iOS refusing to
+  // start playback without a user gesture) leaves the player paused until the user presses play.
+  void a.play().catch((e: unknown) => {
+    if ((e as DOMException | undefined)?.name !== 'AbortError') set({ playing: false })
+  })
   updateMetadata(track)
 }
 
@@ -120,6 +155,12 @@ export function togglePlay() {
 export function seek(seconds: number) {
   if (audio) audio.currentTime = seconds
 }
+
+export const setVolume = (v: number) => {
+  volume.value = Math.min(1, Math.max(0, v))
+  if (v > 0) muted.value = false
+}
+export const toggleMute = () => (muted.value = !muted.value)
 
 export function toggleShuffle() {
   const shuffle = !now.value.shuffle

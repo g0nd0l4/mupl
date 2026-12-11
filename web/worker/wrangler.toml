@@ -5,3 +5,21 @@ compatibility_date = "2026-11-01"
 [vars]
 # Comma-separated origins allowed to use the relay: the deployed web app, plus local development.
 ALLOWED_ORIGINS = "https://g0nd0l4.github.io,http://localhost:5173"
+
+# Rate limits (Cloudflare Rate Limiting bindings; period is 10 or 60 seconds).
+# Per client IP, cache hits included: about one request per second on average. Cloudflare's docs advise
+# against IP keys because users behind one NAT share a limit; 60/min leaves room for a few people sharing one.
+[[ratelimits]]
+name = "PER_IP"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 60
+period = 60
+
+# Requests that reach a.4cdn.org (cache misses), all clients together: the API's one request per second.
+[[ratelimits]]
+name = "UPSTREAM"
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 60
+period = 60

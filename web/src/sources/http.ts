@@ -8,7 +8,7 @@ export async function getText(url: string, init?: RequestInit): Promise<string> 
     res = await fetch(url, init)
   } catch (e) {
     // fetch rejects without a status on network and CORS failures.
-    throw new SourceError(ui.raw(`${(e as Error).message}: ${url}`), { cause: e })
+    throw new SourceError(ui.res('src_network_error', url), { cause: e })
   }
   if (res.status === 404) throw new SourceError(ui.res('src_not_found', url))
   if (!res.ok) throw new SourceError(ui.res('src_http_error', res.status, url))

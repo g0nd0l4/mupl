@@ -131,6 +131,7 @@
     <string name="src_unsupported_input">지원하지 않는 입력입니다: 4chan 스레드 URL, vip:&lt;이름&gt;, 또는 http(s) 플레이리스트/오디오 URL</string>
     <string name="src_not_found">찾을 수 없음 (404): %1$s</string>
     <string name="src_http_error">HTTP %1$d: %2$s</string>
+    <string name="src_network_error">네트워크 오류입니다. 연결을 확인하세요. (%1$s)</string>
     <string name="src_4chan_bad_url">4chan 스레드 주소를 해석하지 못했습니다</string>
     <string name="src_4chan_fetch_failed">스레드를 가져오지 못했습니다. 삭제됐거나 아카이브에서도 지워졌을 수 있습니다. (%1$s)</string>
     <string name="src_unexpected_response">예상하지 못한 응답 형식</string>
@@ -182,4 +183,11 @@
     <string name="settings_oss_licenses">오픈소스 라이선스</string>
     <string name="settings_oss_licenses_desc">이 앱이 사용하는 라이브러리</string>
     <string name="reason_setting_original">설정에 따라 원본 보관</string>
+
+    <!-- 웹 앱 전용 (web/) -->
+    <string name="web_cannot_play">휴대폰에 있는 파일이라 브라우저에서 재생할 수 없습니다.</string>
+    <string name="web_relay_missing">이 빌드에서는 4chan을 쓸 수 없습니다. 중계 주소(VITE_FOURCHAN_API)가 설정되지 않았습니다.</string>
+    <string name="player_volume">볼륨</string>
+    <string name="player_mute">음소거</string>
+    <string name="player_unmute">음소거 해제</string>
 </resources>
