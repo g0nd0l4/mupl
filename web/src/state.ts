@@ -1,0 +1,70 @@
+import { signal } from '@preact/signals'
+import type { CatalogThread } from './catalog/keywords'
+import { errorText, type UiText } from './i18n'
+import type { ResolvedList } from './model'
+import { fetchCatalog } from './sources/fourchan'
+import { resolveInput } from './sources'
+import { board } from './settings'
+
+/** App state shared by the screens, the counterpart of the Android MainViewModel's flows. */
+export const browse = signal<{ input: string; loading: boolean; error: UiText | null; result: ResolvedList | null }>({
+  input: '', loading: false, error: null, result: null,
+})
+
+/** selected: null = music picks, ALL = everything, otherwise a keyword id. */
+export const ALL = '*'
+export const catalog = signal<{
+  loading: boolean
+  error: UiText | null
+  threads: CatalogThread[]
+  fetchedAt: number
+  selected: string | null
+  query: string
+}>({ loading: false, error: null, threads: [], fetchedAt: 0, selected: null, query: '' })
+
+export const toast = signal<UiText | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+export function showToast(msg: UiText) {
+  toast.value = msg
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (toast.value = null), 3500)
+}
+
+export async function resolve(input = browse.value.input) {
+  if (!input.trim()) return
+  browse.value = { ...browse.value, input, loading: true, error: null }
+  try {
+    const result = await resolveInput(input)
+    browse.value = { ...browse.value, loading: false, result }
+  } catch (e) {
+    browse.value = { ...browse.value, loading: false, error: errorText(e) }
+  }
+}
+
+export const clearResult = () => (browse.value = { ...browse.value, result: null, error: null })
+
+export function ensureCatalog() {
+  const c = catalog.value
+  if (!c.loading && (!c.threads.length || Date.now() - c.fetchedAt > 5 * 60_000)) void loadCatalog()
+}
+
+export async function loadCatalog(force = false) {
+  if (catalog.value.loading) return
+  catalog.value = { ...catalog.value, loading: true, error: null }
+  try {
+    const threads = await fetchCatalog(board.value, force)
+    catalog.value = { ...catalog.value, loading: false, threads, fetchedAt: Date.now() }
+  } catch (e) {
+    catalog.value = { ...catalog.value, loading: false, error: errorText(e) }
+  }
+}
+
+export function setBoard(b: string) {
+  const v = b.trim().replace(/^\/+|\/+$/g, '').toLowerCase()
+  if (!v || v === board.value) return
+  board.value = v
+  catalog.value = { loading: false, error: null, threads: [], fetchedAt: 0, selected: null, query: '' }
+  void loadCatalog()
+}
+
+export const openThread = (t: CatalogThread) => resolve(`/${t.board}/${t.no}`)

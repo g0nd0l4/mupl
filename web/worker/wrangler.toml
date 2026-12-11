@@ -1,0 +1,7 @@
+name = "mupl-4chan-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Comma-separated origins allowed to use the relay: the deployed web app, plus local development.
+ALLOWED_ORIGINS = "https://g0nd0l4.github.io,http://localhost:5173"

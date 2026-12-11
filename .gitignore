@@ -7,3 +7,8 @@ thumbnail/
 TODO.md
 dump.rdb
 static/bundle.js
+
+# web
+web/dist/
+web/src/i18n/generated/
+web/worker/.wrangler/

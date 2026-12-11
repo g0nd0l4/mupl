@@ -1,7 +1,7 @@
 # /mupl/
 
-**/mupl/** is an Android music playlist app built on code from [scootykins/4webm](https://github.com/scootykins/4webm).
-It starts from 4webm's idea and code, which load the webm/mp4 files in a 4chan thread into a playlist, and rewrites them as a native Android app (Kotlin + Media3).
+**/mupl/** is a music playlist app built on code from [scootykins/4webm](https://github.com/scootykins/4webm).
+It starts from 4webm's idea and code, which load the webm/mp4 files in a 4chan thread into a playlist, and rewrites them as a native Android app (Kotlin + Media3) and a web app (PWA) for iPhone and PC.
 
 The name is written board-style as /mupl/ for display; identifiers (repository, package `org.mupl.app`, file names) use plain `mupl`. Despite the styling, /mupl/ is not a 4chan board.
 
@@ -11,7 +11,9 @@ This repository is an unofficial personal fork. It is not affiliated with the or
 | Path | Description |
 |---|---|
 | [`android/`](android/README.md) | The Android app (build, install, features, structure) |
-| [`android/TRANSLATING.md`](android/TRANSLATING.md) | How to add a UI language (English and Korean are built in) |
+| [`android/TRANSLATING.md`](android/TRANSLATING.md) | How to add a UI language (English and Korean are built in; the web app uses the same strings) |
+| [`web/`](web/README.md) | The web app (PWA): browse, play, and playlists in a browser, for iPhone and PC |
+| [`web/worker/`](web/worker/README.md) | The Cloudflare Worker that relays 4chan's catalog and thread JSON for the web app |
 | [`legacy/`](legacy/README.md) | The original 4webm Node web app (kept for reference, unmodified) |
 
 ## Third-party sources
