@@ -218,7 +218,12 @@
 
     <!-- Web app only (web/): Android does not use these. -->
     <string name="web_cannot_play">This track is a file on a phone and can\'t be played in the browser.</string>
-    <string name="web_relay_missing">4chan is not available in this build: the relay address (VITE_FOURCHAN_API) was not set.</string>
+    <!-- %1$s = thread, e.g. /wsg/123; %2$s = boards in the snapshot, e.g. /wsg/ -->
+    <string name="web_snapshot_thread_missing">%1$s is not in the web snapshot. The web version only has the threads currently in the catalog of %2$s; use the Android app for other threads.</string>
+    <!-- %1$s = requested board; %2$s = boards in the snapshot -->
+    <string name="web_snapshot_board_missing">%1$s is not available in the web version. Boards: %2$s</string>
+    <!-- %1$s = date and time -->
+    <string name="web_snapshot_time">4chan data as of %1$s (updated about every 30 minutes)</string>
     <string name="player_volume">Volume</string>
     <string name="player_mute">Mute</string>
     <string name="player_unmute">Unmute</string>

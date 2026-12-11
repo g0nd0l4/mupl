@@ -186,7 +186,9 @@
 
     <!-- 웹 앱 전용 (web/) -->
     <string name="web_cannot_play">휴대폰에 있는 파일이라 브라우저에서 재생할 수 없습니다.</string>
-    <string name="web_relay_missing">이 빌드에서는 4chan을 쓸 수 없습니다. 중계 주소(VITE_FOURCHAN_API)가 설정되지 않았습니다.</string>
+    <string name="web_snapshot_thread_missing">%1$s 스레드는 웹 스냅샷에 없습니다. 웹 버전에는 %2$s 카탈로그에 지금 있는 스레드만 들어 있습니다. 다른 스레드는 Android 앱을 쓰세요.</string>
+    <string name="web_snapshot_board_missing">%1$s 보드는 웹 버전에서 쓸 수 없습니다. 쓸 수 있는 보드: %2$s</string>
+    <string name="web_snapshot_time">4chan 데이터 기준 시각: %1$s (약 30분마다 갱신)</string>
     <string name="player_volume">볼륨</string>
     <string name="player_mute">음소거</string>
     <string name="player_unmute">음소거 해제</string>

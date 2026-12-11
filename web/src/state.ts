@@ -3,7 +3,7 @@ import type { CatalogThread } from './catalog/keywords'
 import { errorText, ui, type UiText } from './i18n'
 import type { ResolvedList, Track } from './model'
 import { play } from './player'
-import { fetchCatalog } from './sources/fourchan'
+import { fetchCatalog, getSnapshotIndex } from './sources/fourchan'
 import { resolveInput } from './sources'
 import { board } from './settings'
 
@@ -59,6 +59,9 @@ export function playAll(tracks: Track[]) {
 
 export const clearResult = () => (browse.value = { ...browse.value, result: null, error: null })
 
+/** When the 4chan snapshot was written (web build only); null when the data is live. */
+export const snapshotAt = signal<Date | null>(null)
+
 export function ensureCatalog() {
   const c = catalog.value
   if (!c.loading && (!c.threads.length || Date.now() - c.fetchedAt > 5 * 60_000)) void loadCatalog()
@@ -70,6 +73,8 @@ export async function loadCatalog(force = false) {
   try {
     const threads = await fetchCatalog(board.value, force)
     catalog.value = { ...catalog.value, loading: false, threads, fetchedAt: Date.now() }
+    const index = await getSnapshotIndex()?.catch(() => null)
+    snapshotAt.value = index ? new Date(index.generatedAt) : null
   } catch (e) {
     catalog.value = { ...catalog.value, loading: false, error: errorText(e) }
   }

@@ -1,6 +1,6 @@
 // Offline app shell. The app's own files are cached (network first, cache as fallback);
-// everything else (4chan, VIP, media) goes to the network untouched.
-const CACHE = 'mupl-shell-v1'
+// everything else (4chan, VIP, media, and the 4chan snapshot under ./snapshot/) goes to the network untouched.
+const CACHE = 'mupl-shell-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])))
@@ -15,6 +15,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return
+  if (url.pathname.includes('/snapshot/')) return
   e.respondWith(
     fetch(e.request)
       .then((res) => {

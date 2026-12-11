@@ -7,13 +7,14 @@ The web version of /mupl/: a PWA for iPhone (Safari → Share → Add to Home Sc
 ## How it reaches the sources
 | Source | From the browser | How the app handles it |
 |---|---|---|
-| 4chan API (`a.4cdn.org`) | Blocked: CORS allows only `boards.4chan.org` | Relayed by the Worker in [`worker/`](worker/README.md) (by the dev server during development). Set its URL with `VITE_FOURCHAN_API` when building |
+| 4chan API (`a.4cdn.org`) | Blocked: CORS allows only `boards.4chan.org` | Production: read from a snapshot published with the app (see [4chan snapshot](#4chan-snapshot)). Development: proxied live by the dev server |
 | 4chan media (`i.4cdn.org`) | 403 when the request names another site as the Referer | The page sends no Referer (`<meta name="referrer" content="no-referrer">`) and plays files directly; nothing is relayed |
 | VIP (`vipvgm.net`) | Allowed (`Access-Control-Allow-Origin: *`) | Read directly |
 
 Measured 2026-12-03. Playing 4chan media without a Referer works around 4chan's hotlink protection, which blocks embedding from other sites; whether that fits 4chan's intent is for whoever deploys the app to judge.
 
 ## Differences from the Android app
+- 4chan comes from a snapshot: the catalog is up to about 30 minutes old, and only threads in the snapshot's catalog open. Other boards and older threads need the Android app.
 - No saving: tracks always stream, so a track stops playing once its thread is deleted.
 - Library and playlists live in the browser's local storage. Clearing site data removes them; export a backup first.
 - Backups are interchangeable. A zip exported here imports on Android and the reverse (the web app ignores the `audio/` files in a phone backup).
@@ -37,14 +38,26 @@ npm test         # unit tests (Vitest)
 npm run build    # type check + production build in dist/
 ```
 
-## Deploy
-1. Deploy the relay (see [`worker/README.md`](worker/README.md)) and add the web app's origin to its `ALLOWED_ORIGINS`.
-2. Build with the relay URL and publish `dist/` to any static host (GitHub Pages, Cloudflare Pages, …):
+## 4chan snapshot
+A browser cannot read the 4chan API from another site, and a relay on Cloudflare Workers is refused by 4chan (403, see [`worker/`](worker/README.md)). So [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) fetches the data on GitHub's runners (which 4chan answered with 200 on 2026-12-11) and publishes it with the app:
+
+- Every 30 minutes (GitHub may start scheduled runs late), on pushes that change the web app, and on demand (Actions → pages → Run workflow).
+- `scripts/snapshot.mjs` writes `dist/snapshot/`: each board's catalog and every thread in it, trimmed to the fields the app reads (the /wsg/ catalog is about 36 KB instead of 300 KB).
+- A thread whose `last_modified` has not changed is copied from the published snapshot rather than requested again; new or changed threads are requested at most one per 1.1 s.
+- Boards: `SNAPSHOT_BOARDS` in the workflow (default `wsg`).
+- If no board can be fetched, the run fails and the previous deployment stays up.
+- GitHub disables scheduled workflows in a public repository after 60 days without activity; re-enable it in the Actions tab.
+
+Try it locally:
 
 ```powershell
-$env:VITE_FOURCHAN_API = "https://mupl-4chan-relay.<your-subdomain>.workers.dev"
 npm run build
+node scripts/snapshot.mjs --out dist/snapshot --boards wsg --max-threads 10
+npm run preview   # http://localhost:4173
 ```
+
+## Deploy
+GitHub Pages, by the workflow above: set the repository's Pages source to "GitHub Actions". For another static host, publish `dist/` with a `snapshot/` written by the script. To use a live relay instead of a snapshot, build with `VITE_FOURCHAN_API` set to its URL.
 
 ## Structure
 | Path | Role |
@@ -57,8 +70,9 @@ npm run build
 | `src/i18n/` | Translations generated from the Android strings, plurals via `Intl.PluralRules` |
 | `src/ui/` | Screens: Browse, Library, Playlists, Settings, mini player |
 | `public/sw.js` | Offline app shell (the app's own files only) |
-| `worker/` | Cloudflare Worker relaying 4chan catalog and thread JSON |
+| `scripts/snapshot.mjs` | Writes the 4chan snapshot (catalogs and threads) for production |
+| `worker/` | Cloudflare Worker relay, kept for reference: 4chan refuses it |
 
 ## Not verified yet
 - iPhone Safari: playing webm (Opus/Vorbis), and moving to the next track while the screen is off.
-- The Worker relay does not work: deployed to workers.dev on 2026-12-11, every relayed catalog and thread request got 403 from `a.4cdn.org`, while the same request from a home connection got 200. 4chan appears to refuse requests that come from Cloudflare Workers. The Worker was deleted. Until another relay exists, 4chan works only through the dev server (`npm run dev`, which requests from your own connection); VIP and playlist URLs work in any build.
+- The Worker relay does not work: deployed to workers.dev on 2026-12-11, every relayed catalog and thread request got 403 from `a.4cdn.org`, while the same request from a home connection got 200. 4chan appears to refuse requests that come from Cloudflare Workers. The Worker was deleted. The snapshot replaces it.

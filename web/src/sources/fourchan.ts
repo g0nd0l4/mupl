@@ -6,17 +6,51 @@ import { htmlToText } from './html'
 
 /**
  * 4chan threads and catalogs. Ported from the Android app's FourChanSource.kt.
- * Browsers may not call a.4cdn.org from another site (CORS allows only boards.4chan.org), so JSON goes
- * through a relay: the dev server in development, the Cloudflare Worker in web/worker/ in production.
+ * Browsers may not call a.4cdn.org from another site (CORS allows only boards.4chan.org). So JSON comes from
+ * - development: the dev server's proxy (/4chan-api), live;
+ * - production: a snapshot published with the app (./snapshot/, written by scripts/snapshot.mjs on a
+ *   schedule), unless VITE_FOURCHAN_API names a live relay.
  * Media plays straight from i.4cdn.org (see player.ts). https://github.com/4chan/4chan-API
  */
-const configuredApi = (import.meta.env?.VITE_FOURCHAN_API as string | undefined)?.trim() || null
-/** null in a production build made without VITE_FOURCHAN_API: there is no dev proxy to fall back to. */
-export const API_BASE: string | null = configuredApi ?? (import.meta.env?.PROD ? null : '/4chan-api')
+const env = import.meta.env ?? {}
+const relay = (env.VITE_FOURCHAN_API as string | undefined)?.trim() || null
+/** Base URL of the published snapshot, or null when JSON comes live from a relay or the dev proxy. */
+export const SNAPSHOT_BASE: string | null =
+  (env.VITE_FOURCHAN_SNAPSHOT as string | undefined)?.trim() || (env.PROD && !relay ? './snapshot' : null)
+const API_BASE = relay ?? '/4chan-api'
 
-function api(path: string): string {
-  if (API_BASE == null) throw new SourceError(ui.res('web_relay_missing'))
-  return `${API_BASE}${path}`
+export interface SnapshotIndex { generatedAt: string; boards: Record<string, Record<string, number>> }
+let snapshotIndex: { at: number; value: Promise<SnapshotIndex> } | null = null
+
+/** The snapshot's index (time and boards), re-read at most once a minute. null when not in snapshot mode. */
+export function getSnapshotIndex(): Promise<SnapshotIndex> | null {
+  if (!SNAPSHOT_BASE) return null
+  if (!snapshotIndex || Date.now() - snapshotIndex.at > 60_000) {
+    const value = getText(`${SNAPSHOT_BASE}/index.json`, { cache: 'no-cache' }).then((t) => JSON.parse(t) as SnapshotIndex)
+    value.catch(() => (snapshotIndex = null))
+    snapshotIndex = { at: Date.now(), value }
+  }
+  return snapshotIndex.value
+}
+
+/** Reads JSON from the snapshot (no rate limit: same site) or from 4chan through the relay (rate limited). */
+async function getJson(path: string): Promise<string> {
+  if (!SNAPSHOT_BASE) return rateLimited(() => getText(`${API_BASE}${path}`))
+  return getText(`${SNAPSHOT_BASE}${path}`, { cache: 'no-cache' })
+}
+
+const boardList = (index: SnapshotIndex) => Object.keys(index.boards).map((b) => `/${b}/`).join(', ') || '-'
+
+/**
+ * In snapshot mode, checks the index before requesting a file: a missing file is not always a 404
+ * (a static host may answer it with index.html), so the index decides what exists.
+ */
+async function requireInSnapshot(board: string, no?: string): Promise<void> {
+  const index = await getSnapshotIndex()
+  if (!index) return
+  const threads = index.boards[board]
+  if (!threads) throw new SourceError(ui.res('web_snapshot_board_missing', `/${board}/`, boardList(index)))
+  if (no != null && !(no in threads)) throw new SourceError(ui.res('web_snapshot_thread_missing', `/${board}/${no}`, boardList(index)))
 }
 
 const MEDIA_EXTS = new Set(['.webm', '.mp4'])
@@ -66,9 +100,10 @@ export async function resolveThread(input: string): Promise<ResolvedList> {
   const ref = parseThread(input)
   if (!ref) throw new SourceError(ui.res('src_4chan_bad_url'))
   const { board, no } = ref
+  await requireInSnapshot(board, no)
   let body: string
   try {
-    body = await rateLimited(() => getText(api(`/${board}/thread/${no}.json`)))
+    body = await getJson(`/${board}/thread/${no}.json`)
   } catch (e) {
     throw new SourceError(ui.res('src_4chan_fetch_failed', e instanceof SourceError ? e.text : String(e)), { cause: e })
   }
@@ -101,7 +136,8 @@ export async function fetchCatalog(board: string, force = false): Promise<Catalo
   const cached = catalogCache.get(b)
   const now = Date.now()
   if (cached && (now - cached.at < CATALOG_TTL_MS || (force && now - cached.at < 10_000))) return cached.threads
-  const body = await rateLimited(() => getText(api(`/${b}/catalog.json`)))
+  await requireInSnapshot(b)
+  const body = await getJson(`/${b}/catalog.json`)
   const threads = parseCatalog(b, JSON.parse(body))
   catalogCache.set(b, { at: now, threads })
   return threads

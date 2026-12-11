@@ -1,0 +1,60 @@
+# Builds the web app (web/) and a fresh 4chan snapshot (web/scripts/snapshot.mjs), and publishes both to
+# GitHub Pages. Browsers cannot read the 4chan API from another site (CORS), so the web app reads the
+# snapshot instead. Runs every 30 minutes, on pushes that touch the web app, and on demand.
+name: pages
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  push:
+    branches: [android-app]
+    paths: ['web/**', 'android/app/src/main/res/values*/strings.xml', 'android/gradle.properties', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  SNAPSHOT_BOARDS: wsg
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - name: 4chan snapshot
+        working-directory: web
+        run: >
+          node scripts/snapshot.mjs --out dist/snapshot --boards "$SNAPSHOT_BOARDS"
+          --previous "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/snapshot"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -13,7 +13,7 @@ This repository is an unofficial personal fork. It is not affiliated with the or
 | [`android/`](android/README.md) | The Android app (build, install, features, structure) |
 | [`android/TRANSLATING.md`](android/TRANSLATING.md) | How to add a UI language (English and Korean are built in; the web app uses the same strings) |
 | [`web/`](web/README.md) | The web app (PWA): browse, play, and playlists in a browser, for iPhone and PC |
-| [`web/worker/`](web/worker/README.md) | The Cloudflare Worker that relays 4chan's catalog and thread JSON for the web app |
+| [`web/worker/`](web/worker/README.md) | A Cloudflare Worker relay for 4chan, kept for reference: 4chan refuses it, so the web app uses a snapshot built by GitHub Actions |
 | [`legacy/`](legacy/README.md) | The original 4webm Node web app (kept for reference, unmodified) |
 
 ## Third-party sources

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { customKeyword, defaultKeywords, filterThreads, labelsFor, rank, recommended, sortThreads, threadTitle, type CatalogThread } from '../catalog/keywords'
-import { resolve as resolveText, t, tp } from '../i18n'
+import { locale, resolve as resolveText, t, tp } from '../i18n'
 import { addToPlaylist, createPlaylist, library } from '../library'
 import type { Track } from '../model'
 import { ROSTERS } from '../sources/vip'
 import { addKeyword, board, customKeywords, removeKeyword } from '../settings'
-import { ALL, browse, catalog, clearResult, ensureCatalog, loadCatalog, openThread, playAll, playFrom, resolve, setBoard, showToast } from '../state'
+import { ALL, browse, catalog, clearResult, ensureCatalog, loadCatalog, openThread, playAll, playFrom, resolve, setBoard, showToast, snapshotAt } from '../state'
 import { ui } from '../i18n'
 import { AddToPlaylistDialog, Dialog } from './dialogs'
 import { FourChanCredit, Thumb, TrackRow, VipCredit } from './common'
@@ -95,6 +95,7 @@ function CatalogPanel() {
         <div class="grow">
           <div>{tp('catalog_thread_count', c.threads.length)}</div>
           <div class="muted small">{t('catalog_music_picks_count', rec.length)}</div>
+          {snapshotAt.value && <div class="muted small">{t('web_snapshot_time', snapshotAt.value.toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' }))}</div>}
           <FourChanCredit />
         </div>
         <IconButton name="refresh" label={t('cd_refresh')} onClick={() => (boardEdit !== board.value ? setBoard(boardEdit) : void loadCatalog(true))} />
