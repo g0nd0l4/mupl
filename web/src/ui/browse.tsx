@@ -10,6 +10,7 @@ import { ui } from '../i18n'
 import { AddToPlaylistDialog, Dialog } from './dialogs'
 import { FourChanCredit, Thumb, TrackRow, VipCredit } from './common'
 import { Icon, IconButton } from './icons'
+import { ScrollRow } from './scrollRow'
 
 export function BrowseTab() {
   const s = browse.value
@@ -100,7 +101,7 @@ function CatalogPanel() {
         </div>
         <IconButton name="refresh" label={t('cd_refresh')} onClick={() => (boardEdit !== board.value ? setBoard(boardEdit) : void loadCatalog(true))} />
       </div>
-      <div class="chips">
+      <ScrollRow class="chips">
         <button type="button" class={`chip${c.selected === null ? ' on' : ''}`} onClick={() => select(null)}><Icon name="note" size={16} /> {t('chip_music_picks', rec.length)}</button>
         {hits.map((h) => (
           <button type="button" key={h.keyword.id} class={`chip${c.selected === h.keyword.id ? ' on' : ''}`} onClick={() => select(h.keyword.id)}>
@@ -109,12 +110,12 @@ function CatalogPanel() {
         ))}
         <button type="button" class={`chip${c.selected === ALL ? ' on' : ''}`} onClick={() => select(ALL)}>{t('chip_all', c.threads.length)}</button>
         <button type="button" class="chip assist" onClick={() => setKwDialog(true)}><Icon name="add" size={16} /> {t('chip_keyword')}</button>
-      </div>
-      <div class="chips">
+      </ScrollRow>
+      <ScrollRow class="chips">
         {Object.keys(ROSTERS).map((name) => (
           <button type="button" key={name} class="chip assist" onClick={() => void resolve(`vip:${name}`)}>VIP {name}</button>
         ))}
-      </div>
+      </ScrollRow>
       <input class="field filter" type="search" placeholder={t('catalog_search_placeholder')} value={c.query}
         onInput={(e) => (catalog.value = { ...catalog.value, query: e.currentTarget.value })} />
       {c.loading && <div class="progress" />}
