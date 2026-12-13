@@ -57,7 +57,11 @@ export function playAll(tracks: Track[]) {
   playFrom(tracks, Math.max(0, first))
 }
 
-export const clearResult = () => (browse.value = { ...browse.value, result: null, error: null })
+/** Back to the catalog. Also cancels a load in progress, so its result does not open afterwards. */
+export function clearResult() {
+  latestResolve++
+  browse.value = { ...browse.value, loading: false, result: null, error: null }
+}
 
 /** When the 4chan snapshot was written (web build only); null when the data is live. */
 export const snapshotAt = signal<Date | null>(null)
@@ -69,13 +73,17 @@ export function ensureCatalog() {
 
 export async function loadCatalog(force = false) {
   if (catalog.value.loading) return
+  // A board switch while this load runs makes its result stale (setBoard starts a new load).
+  const forBoard = board.value
   catalog.value = { ...catalog.value, loading: true, error: null }
   try {
-    const threads = await fetchCatalog(board.value, force)
+    const threads = await fetchCatalog(forBoard, force)
+    if (board.value !== forBoard) return
     catalog.value = { ...catalog.value, loading: false, threads, fetchedAt: Date.now() }
     const index = await getSnapshotIndex()?.catch(() => null)
     snapshotAt.value = index ? new Date(index.generatedAt) : null
   } catch (e) {
+    if (board.value !== forBoard) return
     catalog.value = { ...catalog.value, loading: false, error: errorText(e) }
   }
 }

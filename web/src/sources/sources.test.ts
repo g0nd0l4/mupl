@@ -7,6 +7,7 @@ describe('4chan', () => {
   it('parses thread URLs and shorthands', () => {
     expect(parseThread('https://boards.4chan.org/wsg/thread/123456#p1')).toEqual({ board: 'wsg', no: '123456' })
     expect(parseThread('/wsg/123')).toEqual({ board: 'wsg', no: '123' })
+    expect(parseThread('https://boards.4chan.org/WSG/thread/123')).toEqual({ board: 'wsg', no: '123' })
     expect(parseThread('wsg/thread/123')).toEqual({ board: 'wsg', no: '123' })
     expect(parseThread('vip:VIP')).toBeNull()
   })

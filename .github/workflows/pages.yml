@@ -13,8 +13,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -27,6 +25,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Reads the Pages site (configure-pages); only the deploy job may publish.
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,11 +42,15 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - id: pages
+        uses: actions/configure-pages@v5
+      # The published site's URL comes from configure-pages: github.event.repository is not set on
+      # scheduled runs, so it cannot be used to build the address of the previous snapshot.
       - name: 4chan snapshot
         working-directory: web
-        run: >
-          node scripts/snapshot.mjs --out dist/snapshot --boards "$SNAPSHOT_BOARDS"
-          --previous "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/snapshot"
+        env:
+          PREVIOUS: ${{ steps.pages.outputs.base_url }}/snapshot
+        run: node scripts/snapshot.mjs --out dist/snapshot --boards "$SNAPSHOT_BOARDS" --previous "$PREVIOUS"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
@@ -52,6 +58,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

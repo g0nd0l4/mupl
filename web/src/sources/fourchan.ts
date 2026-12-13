@@ -62,7 +62,7 @@ const SHORT_RE = /^\/?(\w{1,6})\/(?:thread\/)?(\d+)\/?$/
 
 export function parseThread(input: string): { board: string; no: string } | null {
   const m = URL_RE.exec(input) ?? SHORT_RE.exec(input.trim())
-  return m ? { board: m[1], no: m[2] } : null
+  return m ? { board: m[1].toLowerCase(), no: m[2] } : null
 }
 
 // API rule: at most one request per second, shared across the app.

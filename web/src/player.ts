@@ -29,8 +29,9 @@ export const currentId = computed(() => now.value.track?.id ?? null)
 
 const VOLUME_KEY = 'mupl.volume'
 const storedVolume = loadStored(VOLUME_KEY, { volume: 1, muted: false })
-export const volume = signal<number>(Math.min(1, Math.max(0, Number(storedVolume.volume) || 0)))
-export const muted = signal<boolean>(!!storedVolume.muted)
+const storedLevel = Number(storedVolume?.volume)
+export const volume = signal<number>(Number.isFinite(storedLevel) ? Math.min(1, Math.max(0, storedLevel)) : 1)
+export const muted = signal<boolean>(!!storedVolume?.muted)
 effect(() => saveStored(VOLUME_KEY, { volume: volume.value, muted: muted.value }))
 
 /** False where scripts cannot change the volume (iOS): setting it is ignored and reads back unchanged. */
@@ -160,7 +161,15 @@ export const setVolume = (v: number) => {
   volume.value = Math.min(1, Math.max(0, v))
   if (v > 0) muted.value = false
 }
-export const toggleMute = () => (muted.value = !muted.value)
+/** Unmuting at volume 0 would stay silent, so it also brings the volume back up. */
+export function toggleMute() {
+  if (muted.value || volume.value === 0) {
+    muted.value = false
+    if (volume.value === 0) volume.value = 0.5
+  } else {
+    muted.value = true
+  }
+}
 
 export function toggleShuffle() {
   const shuffle = !now.value.shuffle
