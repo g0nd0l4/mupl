@@ -43,13 +43,12 @@ npm run build    # type check + production build in dist/
 ## 4chan snapshot
 A browser cannot read the 4chan API from another site, and a relay on Cloudflare Workers is refused by 4chan (403, see [`worker/`](worker/README.md)). So [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) fetches the data on GitHub's runners (which 4chan answered with 200 on 2026-12-11) and publishes it with the app:
 
-- Every 30 minutes (GitHub may start scheduled runs late), on pushes that change the web app, and on demand (Actions → pages → Run workflow).
+- Every 30 minutes, started by the Cloudflare Worker in [`trigger/`](trigger/README.md): GitHub's own schedule is best effort and fired only 2 of about 70 expected runs in 35 hours, so it is kept only as a 3-hourly fallback. Also on pushes that change the web app, and on demand (Actions → pages → Run workflow).
 - `scripts/snapshot.mjs` writes `dist/snapshot/`: each board's catalog and every thread in it, trimmed to the fields the app reads (the /wsg/ catalog is about 36 KB instead of 300 KB).
 - A thread whose `last_modified` has not changed is copied from the published snapshot rather than requested again; new or changed threads are requested at most one per 1.1 s.
 - If requesting a thread fails, the previous copy stays (and is requested again next run). The catalog lists only threads that are in the snapshot.
 - Boards: `SNAPSHOT_BOARDS` in the workflow (default `wsg`).
 - If no board can be fetched, the run fails and the previous deployment stays up.
-- GitHub disables scheduled workflows in a public repository after 60 days without activity; re-enable it in the Actions tab.
 
 Try it locally:
 
@@ -74,6 +73,7 @@ GitHub Pages, by the workflow above: set the repository's Pages source to "GitHu
 | `src/ui/` | Screens: Browse, Library, Playlists, Settings, mini player |
 | `public/sw.js` | Offline app shell (the app's own files only) |
 | `scripts/snapshot.mjs` | Writes the 4chan snapshot (catalogs and threads) for production |
+| `trigger/` | Cloudflare Worker that starts the snapshot workflow every 30 minutes |
 | `worker/` | Cloudflare Worker relay, kept for reference: 4chan refuses it |
 
 ## Not verified yet

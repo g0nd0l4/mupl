@@ -1,11 +1,13 @@
 # Builds the web app (web/) and a fresh 4chan snapshot (web/scripts/snapshot.mjs), and publishes both to
 # GitHub Pages. Browsers cannot read the 4chan API from another site (CORS), so the web app reads the
-# snapshot instead. Runs every 30 minutes, on pushes that touch the web app, and on demand.
+# snapshot instead. Runs on pushes that touch the web app and on demand (workflow_dispatch). The
+# 30-minute refresh is started by the Cloudflare Worker in web/trigger/, because GitHub's own schedule is
+# best effort (2 of about 70 expected runs fired in 35 hours); the schedule below is only a fallback.
 name: pages
 
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '20 */3 * * *'
   push:
     branches: [android-app]
     paths: ['web/**', 'android/app/src/main/res/values*/strings.xml', 'android/gradle.properties', '.github/workflows/pages.yml']

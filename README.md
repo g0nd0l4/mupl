@@ -9,7 +9,7 @@ This repository is an unofficial personal fork. It is not affiliated with the or
 
 ## Get it
 - **Android**: download the APK from [Releases](https://github.com/g0nd0l4/mupl/releases/latest).
-- **Web (iPhone, PC)**: open <https://g0nd0l4.github.io/mupl/>. On iPhone, Safari → Share → Add to Home Screen. 4chan data in the web version comes from a snapshot refreshed about every 30 minutes (see [web/README.md](web/README.md#4chan-snapshot)).
+- **Web (iPhone, PC)**: open <https://g0nd0l4.github.io/mupl/>. On iPhone, Safari → Share → Add to Home Screen. 4chan data in the web version comes from a snapshot refreshed about every 30 minutes; the app shows when it was taken (see [web/README.md](web/README.md#4chan-snapshot)).
 
 ## Contents
 | Path | Description |
@@ -17,6 +17,7 @@ This repository is an unofficial personal fork. It is not affiliated with the or
 | [`android/`](android/README.md) | The Android app (build, install, features, structure) |
 | [`android/TRANSLATING.md`](android/TRANSLATING.md) | How to add a UI language (English and Korean are built in; the web app uses the same strings) |
 | [`web/`](web/README.md) | The web app (PWA): browse, play, and playlists in a browser, for iPhone and PC |
+| [`web/trigger/`](web/trigger/README.md) | A Cloudflare Worker that starts the web app's snapshot workflow every 30 minutes |
 | [`web/worker/`](web/worker/README.md) | A Cloudflare Worker relay for 4chan, kept for reference: 4chan refuses it, so the web app uses a snapshot built by GitHub Actions |
 | [`legacy/`](legacy/README.md) | The original 4webm Node web app (kept for reference, unmodified) |
 
